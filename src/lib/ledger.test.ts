@@ -464,3 +464,23 @@ describe("pennies across a shift", () => {
     expect(Math.max(...owed) - Math.min(...owed)).toBeLessThanOrEqual(1);
   });
 });
+
+describe("marking paid: to the cook or to the kitty", () => {
+  it("reimbursement drops when crew pay the cook; the kitty moves only for kitty payments", () => {
+    const base = shift([], { plan: [["dinner"]] });
+    const t = startTour(base, "2026-12-12", "t");
+    let s = addReceiptTo({ ...base, tour: t }, [t.meals[0].id], { id: "r", by: "a", amount: 3000, receipt: null });
+    const kitty0 = kittySummary(s).balance;
+    const pay = (sh: Shift, from: string, to: string, amount: number): Shift =>
+      ({ ...sh, settlements: [...sh.settlements, { id: from + to, date: "2026-12-12", from, to, amount, tourId: "t" }] });
+    s = pay(s, "b", "a", 1000); // b pays the cook
+    expect(shiftOwed(s).get("a")).toBe(-1000);
+    expect(kittySummary(s).balance).toBe(kitty0);
+    s = pay(s, "c", "kitty", 1000); // c pays the kitty
+    expect(shiftOwed(s).get("a")).toBe(-1000);
+    expect(kittySummary(s).balance).toBe(kitty0 + 1000);
+    s = pay(s, "kitty", "a", 1000); // the kitty pays the cook back what's left
+    expect([...shiftOwed(s).values()]).toEqual([0, 0, 0]);
+    expect(kittySummary(s).balance).toBe(kitty0);
+  });
+});

@@ -96,10 +96,10 @@ export function Settings() {
         )}
         {shift.settleMode !== "kitty" && (
           <div>
-            <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Where payments go</div>
+            <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Usually, crew pay</div>
             <div className="seg">
-              <button type="button" aria-pressed={(shift.payThrough ?? "kitty") === "kitty"} onClick={() => set({ payThrough: "kitty" })}>Through the kitty</button>
-              <button type="button" aria-pressed={shift.payThrough === "shopper"} onClick={() => set({ payThrough: "shopper" })}>Straight to the cook</button>
+              <button type="button" aria-pressed={(shift.payThrough ?? "kitty") === "kitty"} onClick={() => set({ payThrough: "kitty" })}>The kitty</button>
+              <button type="button" aria-pressed={shift.payThrough === "shopper"} onClick={() => set({ payThrough: "shopper" })}>The cook</button>
             </div>
           </div>
         )}

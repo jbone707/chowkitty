@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { centsToInput, formatMoney, formatMonth, monthOf, parseMoney } from "../lib/format";
-import { duesPaid, guestDues, kittySummary, suggestTransfers } from "../lib/ledger";
+import { duesPaid, guestDues, kittySummary } from "../lib/ledger";
 import { owedReasons, setOwed, shiftOwed, shiftSpent } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { go, usePageTitle } from "../lib/route";
@@ -91,10 +91,18 @@ export function Balance() {
  * One person's line: the amount (tap to type a new one) and a button to mark it paid.
  * A paid line says so; tapping Undo takes the payment back off.
  */
-function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUndo, noButton, note }: {
-  name: string; amount: Cents; owedBack?: boolean; paid: boolean; paidAmount?: Cents; noButton?: boolean; note?: string;
+function PayRow({ name, amount, owedBack, paid, paidAmount, paidLabel, onSave, onPaid, onUndo, noButton, note, choices, split }: {
+  name: string; amount: Cents; owedBack?: boolean; paid: boolean; paidAmount?: Cents; paidLabel?: string; noButton?: boolean; note?: string;
   onSave?: (v: Cents) => void; onPaid: () => void; onUndo: () => void;
+  /** Where the money went, picked when marking paid (a person owed money, or the kitty). */
+  choices?: { label: string; run: () => void }[];
+  /** Several people owed: split one payment across them and the kitty. Parts must add up to the amount. */
+  split?: { targets: { id: string; label: string; start: Cents }[]; onSave: (parts: { id: string; amount: Cents }[]) => void };
 }) {
+  const [choosing, setChoosing] = useState(false);
+  const [splitting, setSplitting] = useState(false);
+  const [parts, setParts] = useState<Record<string, string>>({});
+  const [splitErr, setSplitErr] = useState("");
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
@@ -112,7 +120,7 @@ function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUn
       <div style={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{name}{note && <div className="small" style={{ fontWeight: 400 }}>{note}</div>}</div>
       {paid ? (
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span className="num" style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ {owedBack ? "Paid back" : "Paid"}{paidAmount ? ` ${formatMoney(paidAmount)}` : ""}</span>
+          <span className="num" style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ {paidLabel ?? (owedBack ? "Paid back" : "Paid")}{paidAmount ? ` ${formatMoney(paidAmount)}` : ""}</span>
           <button type="button" className="link-btn muted" style={{ minHeight: 44, fontSize: 13 }} onClick={onUndo} aria-label={`Undo ${name}'s payment`}>Undo</button>
         </div>
       ) : editing ? (
@@ -129,8 +137,48 @@ function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUn
             style={{ color: amount === 0 ? "var(--muted)" : owedBack ? "var(--green-ink)" : "var(--red)", fontWeight: 700, minHeight: 44 }}>
             {amount === 0 ? "even" : formatMoney(amount)}
           </button>
-          {amount > 0 && !noButton && <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} onClick={onPaid}>{owedBack ? "Paid back" : "Mark paid"}</button>}
+          {amount > 0 && !noButton && !choosing && !splitting && (
+            <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} aria-expanded={choices ? false : undefined}
+              onClick={() => (choices?.length ? setChoosing(true) : onPaid())}>{owedBack ? "Paid back" : "Mark paid"}</button>
+          )}
         </div>
+      )}
+      {choosing && choices && !paid && (
+        <div role="group" aria-label={`Where ${name} paid`} style={{ width: "100%", display: "flex", gap: 8, justifyContent: "flex-end", paddingBottom: 6 }}>
+          {choices.map((c) => (
+            <button key={c.label} type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} onClick={() => { c.run(); setChoosing(false); }}>{c.label}</button>
+          ))}
+          {split && (
+            <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }}
+              onClick={() => { setParts(Object.fromEntries(split.targets.map((t) => [t.id, t.start ? centsToInput(t.start) : ""]))); setSplitErr(""); setSplitting(true); setChoosing(false); }}>Split it</button>
+          )}
+          <button type="button" className="link-btn muted" style={{ minHeight: 40 }} onClick={() => setChoosing(false)}>Cancel</button>
+        </div>
+      )}
+      {splitting && split && !paid && (
+        <form style={{ width: "100%", paddingBottom: 8 }} className="stack" onSubmit={(e) => {
+          e.preventDefault();
+          const out = split.targets.map((t) => ({ id: t.id, amount: parts[t.id]?.trim() ? parseMoney(parts[t.id]) : 0 }));
+          if (out.some((o) => o.amount === null)) return setSplitErr("Type amounts like 12.50.");
+          const sum = out.reduce((a, o) => a + (o.amount ?? 0), 0);
+          if (sum !== amount) return setSplitErr(`These add up to ${formatMoney(sum)}. They need to add up to ${formatMoney(amount)}.`);
+          split.onSave(out.filter((o) => (o.amount ?? 0) > 0) as { id: string; amount: Cents }[]);
+          setSplitting(false);
+        }}>
+          <div className="small" style={{ fontWeight: 600 }}>Who {name.split(" ")[0]} paid, and how much</div>
+          {split.targets.map((t) => (
+            <div key={t.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <label htmlFor={`split-${id}-${t.id}`}>{t.label}</label>
+              <input id={`split-${id}-${t.id}`} className="input num" style={{ width: 96 }} inputMode="decimal" placeholder="0.00"
+                value={parts[t.id] ?? ""} onChange={(e) => setParts({ ...parts, [t.id]: e.target.value })} />
+            </div>
+          ))}
+          {splitErr && <div className="error" role="alert">{splitErr}</div>}
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <button type="button" className="link-btn muted" onClick={() => setSplitting(false)}>Cancel</button>
+            <button type="submit" className="btn primary" style={{ minHeight: 40 }}>Save</button>
+          </div>
+        </form>
       )}
       {err && <div className="error" role="alert" style={{ width: "100%" }}>{err}</div>}
     </div>
@@ -170,47 +218,67 @@ function ShiftRows() {
   const [owingIds] = useState(() => new Set(shift.members.filter((m) => (owed.get(m.id) ?? 0) > 0).map((m) => m.id)));
   const owingList = ordered.filter((m) => owingIds.has(m.id) || (owed.get(m.id) ?? 0) > 0);
   const settledList = ordered.filter((m) => !owingList.includes(m));
-  const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
-  // Straight to the cook: crew pay whoever bought the food, person to person.
-  const direct = shift.payThrough === "shopper";
-  const directPays = direct ? suggestTransfers(new Map([...owed].map(([id, v]) => [id, -v]))) : [];
+  // Marking paid asks where the money went: straight to a cook (their reimbursement drops)
+  // or to the kitty. Settings' "Where payments go" picks which choice comes first.
+  const cookFirst = shift.payThrough === "shopper";
+  const shoppers = shift.members.filter((m) => (owed.get(m.id) ?? 0) < 0);
+  const pay = (from: MemberId, to: MemberId, amount: Cents) =>
+    updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from, to, amount, tourId: tour.id }] }));
   const coversPaid = shift.settlements.filter((x) => x.mealId && x.date >= tour.start && !shift.members.some((m) => m.id === x.from));
 
-  // Crew pay the kitty; the kitty pays shoppers back. The treasurer holds the money in between.
-  const markPaid = (id: MemberId, v: Cents) => updateShift((s) => ({
-    ...s,
-    settlements: [...s.settlements, v > 0
-      ? { id: newId("pay"), date: today, from: id, to: "kitty", amount: v, tourId: tour.id }
-      : { id: newId("pay"), date: today, from: "kitty", to: id, amount: -v, tourId: tour.id }],
-  }));
-  const undo = (id: MemberId) => updateShift((s) => {
-    const last = [...s.settlements].reverse().find((x) => x.tourId === tour.id && (x.from === id || x.to === id));
-    return last ? { ...s, settlements: s.settlements.filter((x) => x !== last) } : s;
+  // Undo takes back this person's own last payment: what they paid, or what the kitty paid them back.
+  const undo = (id: MemberId, back: boolean) => updateShift((s) => {
+    const last = [...s.settlements].reverse().find((x) => x.tourId === tour.id && (back ? x.from === "kitty" && x.to === id : x.from === id));
+    if (!last) return s;
+    // A split payment is one batch ("id~0", "id~1"): undo takes all of it back.
+    const batchOf = (x: { id: string }) => x.id.split("~")[0];
+    return { ...s, settlements: s.settlements.filter((x) => (last.id.includes("~") ? batchOf(x) !== batchOf(last) : x !== last)) };
   });
+  const first = (id: MemberId) => memberName(shift, id).split(" ")[0];
 
   const row = (m: (typeof shift.members)[number]) => {
-          const v = owed.get(m.id) ?? 0;
-          if (direct && v > 0) {
-            const to = directPays.filter((t) => t.from === m.id);
-            return to.map((t) => (
-              <PayRow key={m.id + t.to} name={`${m.name} pays ${memberName(shift, t.to).split(" ")[0]}`} note={why.get(m.id)} amount={t.amount} paid={false}
-                onSave={(n) => updateShift((s) => setOwed(s, m.id, n, newId("adjust"), today))}
-                onPaid={() => updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from: m.id, to: t.to, amount: t.amount, tourId: tour.id }] }))}
-                onUndo={() => undo(m.id)} />
-            ));
-          }
-          if (direct && v < 0) {
-            return <PayRow key={m.id} name={m.name} amount={-v} owedBack paid={false} onPaid={() => undefined} onUndo={() => undefined} noButton note="the crew pays them directly" />;
-          }
-          const p = pays(m.id);
-          const paid = v === 0 && p.length > 0;
-          return (
-            <PayRow key={m.id} name={m.name} note={why.get(m.id)} amount={Math.abs(v)} owedBack={v < 0 || (paid && p[p.length - 1].to === m.id)}
-              paid={paid} paidAmount={p.reduce((a, x) => a + x.amount, 0)}
-              onSave={(n) => updateShift((s) => setOwed(s, m.id, v < 0 ? -n : n, newId("adjust"), today))}
-              onPaid={() => markPaid(m.id, v)} onUndo={() => undo(m.id)} />
-          );
+    const v = owed.get(m.id) ?? 0;
+    const back = isBack(m.id);
+    if (back) {
+      // Needs reimbursement: what's left after crew paid them directly; "Paid back" is always from the kitty.
+      const fromKitty = shift.settlements.filter((x) => x.tourId === tour.id && x.from === "kitty" && x.to === m.id);
+      const direct = shift.settlements.filter((x) => x.tourId === tour.id && x.to === m.id && x.from !== "kitty").reduce((a, x) => a + x.amount, 0);
+      return (
+        <PayRow key={m.id} name={m.name} amount={Math.max(0, -v)} owedBack paid={v >= 0}
+          note={direct ? `${formatMoney(direct)} paid to them by the crew` : why.get(m.id)}
+          paidLabel={fromKitty.length ? "Paid back by the kitty" : "Paid back"} paidAmount={fromKitty.reduce((a, x) => a + x.amount, 0) || undefined}
+          onSave={(n) => updateShift((s) => setOwed(s, m.id, -n, newId("adjust"), today))}
+          onPaid={() => pay("kitty", m.id, -v)} onUndo={() => undo(m.id, true)} />
+      );
+    }
+    const mine = shift.settlements.filter((x) => x.tourId === tour.id && x.from === m.id);
+    const last = mine[mine.length - 1];
+    const batch = newId("pay");
+    // One tap to a person owed money (or the kitty). With several people owed, "Split it"
+    // lets the treasurer say who got how much.
+    const owedTo = shoppers.filter((c) => c.id !== m.id);
+    const toCook = owedTo.filter((c) => -(owed.get(c.id) ?? 0) >= v)
+      .map((c) => ({ label: `To ${first(c.id)}`, run: () => pay(m.id, c.id, v) }));
+    const toKitty = { label: "To kitty", run: () => pay(m.id, "kitty", v) };
+    const split = owedTo.length > 1 || (owedTo.length === 1 && toCook.length === 0) ? {
+      targets: [
+        ...owedTo.map((c, i) => ({ id: c.id, label: `To ${first(c.id)} (owed ${formatMoney(-(owed.get(c.id) ?? 0))})`, start: i === 0 ? Math.min(v, -(owed.get(c.id) ?? 0)) : 0 })),
+        { id: "kitty", label: "To kitty", start: 0 },
+      ],
+      onSave: (parts: { id: string; amount: Cents }[]) => updateShift((s) => ({
+        ...s,
+        settlements: [...s.settlements, ...parts.map((p, i) => ({ id: `${batch}~${i}`, date: today, from: m.id, to: p.id, amount: p.amount, tourId: tour.id }))],
+      })),
+    } : undefined;
+    return (
+      <PayRow key={m.id} name={m.name} note={why.get(m.id)} amount={Math.max(0, v)}
+        paid={v <= 0 && mine.length > 0} paidAmount={mine.reduce((a, x) => a + x.amount, 0)}
+        paidLabel={mine.length > 1 && new Set(mine.map((x) => x.to)).size > 1 ? `Paid ${[...new Set(mine.map((x) => (x.to === "kitty" ? "kitty" : first(x.to))))].join(" and ")}` : last ? (last.to === "kitty" ? "Paid to kitty" : `Paid ${first(last.to)}`) : undefined}
+        onSave={(n) => updateShift((s) => setOwed(s, m.id, n, newId("adjust"), today))}
+        choices={cookFirst ? [...toCook, toKitty] : [toKitty, ...toCook]} split={split}
+        onPaid={toKitty.run} onUndo={() => undo(m.id, false)} />
+    );
   };
 
   return (
@@ -222,7 +290,6 @@ function ShiftRows() {
           <div style={{ height: 4 }} />
         </>
       )}
-      {direct && <div className="small" style={{ marginTop: -4 }}>Payments go straight to the cook. The kitty isn't touched.</div>}
       {owingList.length > 0 && (
         <>
           <h2 className="eyebrow" style={{ margin: 0 }}>Still owes</h2>

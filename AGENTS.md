@@ -75,9 +75,11 @@ Each shift at each station has its own kitty and one treasurer.
   The treasurer confirms on Balance; changing an amount clears it.
 - **Balance tab (treasurer)** (2026-12-13, James). Tabs for treasurers: Me, Run Shift, Balance,
   More (crew keep Settle Up). Everything happens on Balance: each row has the amount (generated,
-  tap to edit) and a Mark paid button; paid rows read "✓ Paid" with Undo. Settings > "Where payments
-  go" (`payThrough`): Through the kitty (default; crew pay the kitty, it pays shoppers back) or
-  Straight to the cook (rows read "Mike pays Tina", kitty untouched). Settlements carry `tourId`;
+  tap to edit) and a Mark paid button; paid rows read "✓ Paid" with Undo. Mark paid asks where the
+  money went: "To [name of someone owed]" or "To kitty"; with several people owed, "Split it" takes
+  an amount per person plus kitty (must add up). Paying a person lowers their Needs reimbursement;
+  paying the kitty raises the kitty. "Paid back" is always from the kitty. Settings > "Usually, crew
+  pay" (`payThrough`) only picks which choice comes first. Settlements carry `tourId`;
   dues paid add a contribution. Me and Settle Up tell each person who to pay. A row whose amount
   differs says why ("ate 3 of 5 meals", "amount changed by hand"). Shoppers waiting to be paid back sit in their own "Needs reimbursement" section on top (James chose that word, overriding the glossary here). Unpaid people sort to the top when the screen opens (no jumping mid-tap). Leftover pennies rotate across
   the shift's meals (`pennyStart`), so everyone ends within a cent. Top: kitty overall, this shift spent, and still owed this shift (no "Owed for this shift" heading, James). Groups: Needs reimbursement, Still owes, Paid.
