@@ -11,13 +11,14 @@ import { CookPick } from "./screens/CookPick";
 import { RollCall } from "./screens/RollCall";
 import { MoreMenu } from "./screens/MoreMenu";
 import { Settings } from "./screens/Settings";
+import { ShiftMeals } from "./screens/ShiftMeals";
 import { SettleUp } from "./screens/SettleUp";
 import { Kitty } from "./screens/Kitty";
 import { Crew } from "./screens/Crew";
 import { WrapUp } from "./screens/WrapUp";
 
 const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Route[] }[] = [
-  { route: "home", label: "This Shift", icon: HomeIcon, also: ["here", "cook", "receipt", "close"] },
+  { route: "home", label: "This Shift", icon: HomeIcon, also: ["here", "cook", "meals", "receipt", "close"] },
   { route: "me", label: "Me", icon: MeIcon },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
   { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up"] },
@@ -64,6 +65,7 @@ export function App() {
         {route === "me" && <Home />}
         {route === "here" && <RollCall />}
         {route === "cook" && <CookPick />}
+        {route === "meals" && <ShiftMeals />}
         {route === "close" && <CloseOut onSaved={setToast} />}
         {route === "more" && <MoreMenu />}
         {route === "settings" && <Settings />}

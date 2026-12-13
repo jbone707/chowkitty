@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { RotationList } from "../components/RotationList";
-import { mealKindLabel } from "../lib/format";
 import { newId } from "../lib/ids";
 import { peopleHere, shiftCook } from "../lib/tour";
-import { finish, focusMeal, href, usePageTitle } from "../lib/route";
+import { finish, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { MemberId, Shift } from "../lib/types";
 
@@ -13,8 +12,7 @@ export function CookPick() {
   const { shift, isTreasurer, updateShift } = useStore();
   usePageTitle("Who's Cooking");
   const tour = shift.tour;
-  const meal = tour?.meals.find((m) => m.id === focusMeal() && m.status === "open");
-  const [tab, setTab] = useState(meal?.day ?? 0);
+  const [tab, setTab] = useState(0);
   const [guest, setGuest] = useState("");
   const [newName, setNewName] = useState("");
   const [atTop, setAtTop] = useState(true);
@@ -31,22 +29,17 @@ export function CookPick() {
   }
 
   const days = tour.days.length;
-  const day = meal ? meal.day : tab;
+  const day = tab;
   const here = new Set(peopleHere(shift, tour, day));
   const rollDone = tour.days[day].here !== null;
   const covers = [...here].filter((id) => !shift.rotation.includes(id));
-  const current = meal ? meal.cook ?? shiftCook(shift, tour, day) : shiftCook(shift, tour, day);
-  const sameAsDay1 = !meal && day > 0 && tour.cooks[day] === null;
+  const current = shiftCook(shift, tour, day);
+  const sameAsDay1 = day > 0 && tour.cooks[day] === null;
   const upNext = shift.rotation.find((id) => here.has(id));
 
   const editTour = (change: (t: NonNullable<Shift["tour"]>) => NonNullable<Shift["tour"]>) =>
     updateShift((s) => ({ ...s, tour: s.tour && change(s.tour) }));
   function pick(id: MemberId | null) {
-    if (meal) {
-      editTour((t) => ({ ...t, meals: t.meals.map((m) => (m.id === meal.id ? { ...m, cook: id === shiftCook(shift, tour!, meal.day) ? null : id } : m)) }));
-      finish();
-      return;
-    }
     editTour((t) => ({ ...t, cooks: t.cooks.map((c, i) => (i === day ? id : c)) }));
   }
 
@@ -110,11 +103,11 @@ export function CookPick() {
   return (
     <div className="stack-lg">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h1>{meal ? `Who's Cooking Day ${meal.day + 1} ${mealKindLabel(meal.kind)}?` : "Who's Cooking?"}</h1>
-        <a href={href("home")} className="link-btn muted" style={{ textDecoration: "none" }}>{meal ? "Cancel" : "Close"}</a>
+        <h1>Who's Cooking?</h1>
+        <a href={href("home")} className="link-btn muted" style={{ textDecoration: "none" }}>Close</a>
       </div>
 
-      {!meal && days > 1 && (
+      {days > 1 && (
         <div className="seg" role="tablist" aria-label="Day">
           {tour.days.map((_, i) => (
             <button key={i} type="button" role="tab" aria-selected={tab === i} aria-pressed={tab === i} onClick={() => setTab(i)}>
@@ -123,9 +116,8 @@ export function CookPick() {
           ))}
         </div>
       )}
-      {meal && <p className="lede" style={{ margin: 0 }}>Pick someone for just this meal. The rest stays with the day's cook.</p>}
 
-      {sameAsDay1 || (!meal && day > 0) ? (
+      {day > 0 ? (
         <button type="button" className="chip" aria-pressed={sameAsDay1} onClick={() => pick(null)}>Same as day 1</button>
       ) : null}
 
@@ -167,17 +159,11 @@ export function CookPick() {
         <div className="small">A guest cook doesn't join or move the rotation.</div>
       </form>
 
-      {meal ? (
-        <button type="button" className="link-btn muted" onClick={() => { editTour((t) => ({ ...t, meals: t.meals.map((m) => (m.id === meal.id ? { ...m, status: "skipped" as const } : m)) })); finish(); }}>
-          No {meal.kind} this time (training, call)
-        </button>
-      ) : (
-        <button className="btn primary" onClick={() => {
+      <button className="btn primary" onClick={() => {
           // Confirming locks in the suggested cook too, so the rotation can't shift under them.
           editTour((t) => ({ ...t, cooks: t.cooks.map((c, i) => (i === 0 ? c ?? shiftCook(shift, tour, 0) : c)), cookConfirmed: true }));
           finish();
         }}>Confirm the cook{days > 1 ? "s" : ""}</button>
-      )}
     </div>
   );
 }

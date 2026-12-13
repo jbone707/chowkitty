@@ -66,11 +66,13 @@ export function ControlPanel() {
       <section aria-labelledby="work-h" className="stack" style={{ gap: 8 }}>
         <h2 id="work-h" className="eyebrow" style={{ margin: 0 }}>Who's working</h2>
         {roll.here ? (
-          <button type="button" className="card" onClick={() => go("here")} style={{ padding: "12px 14px", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}>
+          <div className="list">
             {tour.days.map((d, i) => {
               const offI = d.here ? shift.members.filter((m) => !d.here!.includes(m.id)) : [];
               return (
-                <div key={i} style={{ marginTop: i ? 8 : 0 }}>
+                <button type="button" key={i} className="row" onClick={() => go("here", `day:${i}`)}
+                  aria-label={`Day ${i + 1} crew. Open to change`}
+                  style={{ display: "block", width: "100%", textAlign: "left", padding: "12px 14px", border: "none", borderBottom: "1px solid var(--line-soft)", background: "var(--card)", font: "inherit", color: "inherit", cursor: "pointer" }}>
                   <div style={{ fontWeight: 600 }}>
                     {tour.days.length > 1 ? `Day ${i + 1}: ` : ""}
                     {d.here ? `${d.here.length} crew${d.covers.length ? ` + ${plural(d.covers.length, "cover")}` : ""}` : "Not set yet"}
@@ -86,19 +88,22 @@ export function ControlPanel() {
                   {d.covers.some((c) => !c.forId) && (
                     <div className="small">Extra: {d.covers.filter((c) => !c.forId).map((c) => memberName(shift, c.id)).join(", ")}</div>
                   )}
-                </div>
+                </button>
               );
             })}
-          </button>
+          </div>
         ) : (
-          <button className="btn primary" onClick={() => go("here")}>Take roll call</button>
+          <button className="btn primary" onClick={() => go("here", "day:0")}>Take roll call</button>
         )}
       </section>
 
       <section aria-labelledby="meals-h" className="stack" style={{ gap: 8 }}>
-        <h2 id="meals-h" className="eyebrow" style={{ margin: 0 }}>Meals</h2>
+        <div className="section-head">
+          <h2 id="meals-h" className="eyebrow" style={{ margin: 0 }}>Meals</h2>
+          <button type="button" className="link-btn" style={{ minHeight: 44 }} onClick={() => go("meals")}>Add or remove</button>
+        </div>
         <div className="list">
-          {tour.meals.map((m) => <MealLine key={m.id} meal={m} shiftCookId={cook} isNext={m.id === next?.id} />)}
+          {tour.meals.map((m) => <MealLine key={m.id} meal={m} isNext={m.id === next?.id} />)}
         </div>
         {next && next.receipts.length > 0 && (
           <button className="btn primary" onClick={() => go("close", next.id)}>Close out day {next.day + 1} {next.kind}</button>
@@ -119,26 +124,18 @@ export function ControlPanel() {
   );
 }
 
-function MealLine({ meal, shiftCookId, isNext }: { meal: PlannedMeal; shiftCookId: string | null; isNext: boolean }) {
+function MealLine({ meal, isNext }: { meal: PlannedMeal; isNext: boolean }) {
   const { shift, today } = useStore();
   const tour = shift.tour!;
   const logged = meal.mealId ? shift.meals.find((x) => x.id === meal.mealId) : undefined;
   const so = receiptsTotal(meal);
-  const other = meal.cook && meal.cook !== shiftCookId ? memberName(shift, meal.cook) : null;
   const right = meal.status === "done" ? `${formatMoney(logged?.total ?? so)} logged` : meal.status === "skipped" ? "Skipped" : so ? formatMoney(so) : "";
   return (
     <div className="row" style={{ padding: "10px 14px", background: isNext ? "var(--green-tint)" : undefined, opacity: meal.status === "skipped" ? 0.55 : 1 }}>
       <div style={{ minWidth: 0 }}>
-        {meal.status === "open" ? (
-          <button type="button" style={quiet} onClick={() => go("cook", meal.id)} aria-label={`Day ${meal.day + 1} ${meal.kind}. Change who cooks this meal`}>
-            <span style={{ fontWeight: 700 }}>Day {meal.day + 1} {mealKindLabel(meal.kind)}</span>
-          </button>
-        ) : (
-          <span style={{ fontWeight: 700 }}>Day {meal.day + 1} {mealKindLabel(meal.kind)}</span>
-        )}
+        <span style={{ fontWeight: 700 }}>Day {meal.day + 1} {mealKindLabel(meal.kind)}</span>
         <div className="small">
           {formatDate(addDays(tour.start, meal.day), today)}
-          {other ? ` · ${other} cooking this one` : ""}
           {meal.menu ? ` · ${meal.menu}` : ""}
         </div>
       </div>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { formatDate } from "../lib/format";
 import { newId } from "../lib/ids";
 import { chargesForDay, dayDate } from "../lib/tour";
-import { finish, href, usePageTitle } from "../lib/route";
+import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Cover, Member, MemberId } from "../lib/types";
 
@@ -18,7 +18,11 @@ export function RollCall() {
   const [drafts, setDrafts] = useState<(Draft | null)[]>(() =>
     (tour?.days ?? []).map((d, i) => (d.here ? { here: d.here, covers: d.covers } : i === 0 ? { here: everyone, covers: [] } : null)),
   );
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(() => {
+    const f = focusMeal();
+    const n = f?.startsWith("day:") ? Number(f.slice(4)) : 0;
+    return n >= 0 && n < (tour?.days.length ?? 1) ? n : 0;
+  });
   const [newGuests, setNewGuests] = useState<Member[]>([]);
   const [name, setName] = useState("");
   const [forId, setForId] = useState("");
