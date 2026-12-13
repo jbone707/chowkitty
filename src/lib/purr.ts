@@ -47,3 +47,18 @@ export function startPurr(
     },
   };
 }
+
+/**
+ * Chrome on Android only lets a page vibrate after the person has tapped it once, and a finger that
+ * is still down doesn't count as a tap until it lifts. So on a fresh page the first hold can't
+ * vibrate: that first press "wakes the kitty" (a short purr as the finger lifts) and the next hold
+ * purrs the whole time. Where the browser can't say, assume it's fine.
+ */
+export function needsWake(nav: Navigator | undefined = typeof navigator === "undefined" ? undefined : navigator): boolean {
+  if (!canVibrate(nav)) return false;
+  const ua = (nav as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return !!ua && !ua.hasBeenActive;
+}
+
+/** The short purr when the kitty wakes up. */
+export const WAKE_PATTERN = [70, 30, 50, 30, 70, 30, 50];

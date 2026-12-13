@@ -99,7 +99,10 @@ Each shift at each station has its own kitty and one treasurer.
   Signed-out visitors to www.chowkitty.com see `src/screens/Landing.tsx` (what it does, how it works);
   the purr button vibrates while held (`src/lib/purr.ts`) and opens Sign In as `#signin` on release
   (sliding off cancels; Back returns). iPhone Safari has no vibration, so the button and cat shake
-  on screen instead. Invite links, sign-in returns and the installed Home Screen app skip it. No
+  on screen instead. Android Chrome blocks vibration until the page has had one tap, and a finger
+  still down isn't a tap yet (James's Pixel 9 Pro XL didn't buzz, 2026-12-13), so on a fresh page
+  the first press "wakes the kitty" (short purr on release, a hint line, no navigation) and the next
+  hold purrs throughout (`needsWake`). Invite links, sign-in returns and the installed Home Screen app skip it. No
   contact section until James has an address (he chose "No contact for now").
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
