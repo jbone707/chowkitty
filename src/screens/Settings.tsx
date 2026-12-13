@@ -89,7 +89,7 @@ export function Settings() {
         <div className="seg" style={{ flexDirection: "column" }}>
           <button type="button" aria-pressed={shift.settleMode === "cook"} onClick={() => set({ settleMode: "cook" })}>Pay the cook back after each meal</button>
           <button type="button" aria-pressed={shift.settleMode === "tab"} onClick={() => set({ settleMode: "tab" })}>Running tab, settle up later</button>
-          <button type="button" aria-pressed={shift.settleMode === "kitty"} onClick={() => set({ settleMode: "kitty" })}>The kitty pays for meals</button>
+          {/* "The kitty pays for meals" came off (James, 2026-12-13): a set amount a shift covers it. */}
         </div>
         {shift.settleMode === "tab" && (
           <div className="seg">
