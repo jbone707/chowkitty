@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronIcon } from "../components/icons";
 import { formatLongDate, formatMoney, monthOf, yearOf } from "../lib/format";
 import { duesPaid, kittySummary, netBalances } from "../lib/ledger";
@@ -7,7 +8,8 @@ import { memberName, useStore } from "../lib/store";
 
 // The Shift screen answers one question: what do I need to do today?
 export function Home() {
-  const { shift, data, today, isTreasurer, seesKitty, updateShift } = useStore();
+  const { shift, data, today, isTreasurer, seesKitty, seesRotation, updateShift } = useStore();
+  const [showRotation, setShowRotation] = useState(false);
   usePageTitle("Shift");
 
   const mine = netBalances(shift).get(data.meId) ?? 0;
@@ -27,13 +29,33 @@ export function Home() {
       </div>
 
       {next && (
-        <section className="card" style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px" }} aria-label="Who cooks next">
-          <div style={{ flex: 1 }}>
-            <div className="small" style={{ fontWeight: 600 }}>Cooking next shift</div>
-            <div className="big" style={{ fontSize: 22 }}>{memberName(shift, next)}</div>
+        <section className="card" style={{ padding: 16 }} aria-label="Who cooks next">
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ flex: 1 }}>
+              <div className="small" style={{ fontWeight: 600 }}>Cooking next shift</div>
+              <div className="big" style={{ fontSize: 22 }}>{memberName(shift, next)}{next === data.meId ? " (you)" : ""}</div>
+            </div>
+            {isTreasurer && shift.rotation.length > 1 && (
+              <button className="btn ghost" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
+            )}
           </div>
-          {isTreasurer && shift.rotation.length > 1 && (
-            <button className="btn ghost" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
+          {seesRotation && shift.rotation.length > 1 && (
+            <>
+              <button type="button" className="link-btn" style={{ padding: 0, marginTop: 4 }} aria-expanded={showRotation}
+                onClick={() => setShowRotation(!showRotation)}>
+                {showRotation ? "Hide the rotation" : "See the full rotation"}
+              </button>
+              {showRotation && (
+                <ol style={{ margin: "4px 0 0", padding: 0, listStyle: "none" }}>
+                  {shift.rotation.slice(1).map((id, i) => (
+                    <li key={id} style={{ display: "flex", gap: 12, padding: "8px 0", borderTop: "1px solid var(--line-soft)" }}>
+                      <span className="num small" style={{ width: 18, fontWeight: 700 }}>{i + 2}</span>
+                      <span style={{ fontWeight: 500 }}>{memberName(shift, id)}{id === data.meId ? " (you)" : ""}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
           )}
         </section>
       )}

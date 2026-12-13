@@ -88,6 +88,8 @@ export interface Shift {
   reimburse: ReimburseMode;
   /** Treasurer's choice: can regular crew see the kitty balance? */
   crewSeesKitty: boolean;
+  /** Treasurer's choice: can regular crew see the whole cook rotation, or only who is next? */
+  crewSeesRotation: boolean;
   /** Kitty balance before anything recorded here. */
   openingBalance: Cents;
   members: Member[];

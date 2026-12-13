@@ -13,8 +13,8 @@ function load(): AppData {
     if (raw) {
       const data = JSON.parse(raw) as AppData;
       if (data.version === 1 && data.shifts.length) {
-        // Older saves predate the crew-sees-kitty setting: default it off.
-        return { ...data, shifts: data.shifts.map((s) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false })) };
+        // Older saves predate the crew visibility settings: default them off.
+        return { ...data, shifts: data.shifts.map((s) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false, crewSeesRotation: s.crewSeesRotation ?? false })) };
       }
     }
   } catch {
@@ -31,6 +31,8 @@ interface Store {
   isTreasurer: boolean;
   /** Can the person on this phone see the kitty balance? */
   seesKitty: boolean;
+  /** Can the person on this phone see the whole cook rotation? */
+  seesRotation: boolean;
   updateShift: (change: (s: Shift) => Shift) => void;
   setData: (change: (d: AppData) => AppData) => void;
   resetDemo: () => void;
@@ -61,9 +63,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const shift = data.shifts.find((s) => s.id === data.activeShiftId) ?? data.shifts[0];
   const isTreasurer = data.meId === shift.treasurerId;
   const seesKitty = isTreasurer || shift.crewSeesKitty;
+  const seesRotation = isTreasurer || shift.crewSeesRotation;
   const value = useMemo(
-    () => ({ data, shift, today, isTreasurer, seesKitty, updateShift, setData, resetDemo }),
-    [data, shift, today, isTreasurer, seesKitty, updateShift, setData, resetDemo],
+    () => ({ data, shift, today, isTreasurer, seesKitty, seesRotation, updateShift, setData, resetDemo }),
+    [data, shift, today, isTreasurer, seesKitty, seesRotation, updateShift, setData, resetDemo],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
