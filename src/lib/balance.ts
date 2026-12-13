@@ -1,4 +1,3 @@
-import { formatMoney } from "./format";
 import { crewCheck, guestDues, mealNet, netBalances, type Due } from "./ledger";
 import { dayDate, mealEaters, pennyOrder, pennyStart, receiptsTotal } from "./tour";
 import type { Cents, Meal, MemberId, PlannedMeal, Settlement, Shift, Tour } from "./types";
@@ -130,9 +129,6 @@ export function owedReasons(shift: Shift): Map<MemberId, string> {
     const ate = meals.filter((x) => x.eaters.includes(m.id)).length;
     if (meals.length && ate < meals.length) parts.push(`ate ${ate} of ${meals.length} meals`);
     if ((shift.adjustments ?? []).some((a) => a.tourId === t.id && a.memberId === m.id)) parts.push("amount changed by hand");
-    // Set amount: covers pay the shopper, who turns that cash in to the kitty.
-    const held = shift.charges.filter((c) => c.tourId === t.id && c.to === m.id && c.memberId !== m.id && coverPaid(shift, c.id, c.memberId)).reduce((a, c) => a + c.amount, 0);
-    if (held) parts.push(`Includes ${formatMoney(held)} from covers to turn in`);
     if (parts.length) out.set(m.id, parts.join(", "));
   }
   return out;

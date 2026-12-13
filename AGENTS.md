@@ -144,6 +144,6 @@ wrap-up. Say "pays them back", not "reimburse", on screen.
 ## Set amount a shift (James, 2026-12-13)
 - Example station: 11 regulars, $50 a shift for both days ($25 a day by default), overtime and trades $20 for two meals. Both amounts and "how many meals that covers" are treasurer Settings.
 - Covers pay per meal they're here for (coverPrice / coverMeals): $20 on a two-meal day, $30 on a three-meal day. Empty meals = old whole-shift amount.
-- Covers pay the cook; once paid, the cook owes that cash to the kitty ("Includes $X from covers to turn in").
+- A cover owes their own money (James, 2026-12-13): on a set amount they pay the kitty directly. Nothing they owe touches the cook or the regular they cover for; a regular who is off pays only for days worked.
 - Two sample stations: More > Crew > Saved on this phone > Sample station (Split the receipts / $50 a shift).
 - More (James, 2026-12-13): "Crew and cook rotation" removed. Rotation lives on Run Shift and Me. The crew list, Add someone and Co-treasurers are a Crew section at the bottom of Settings. View-as and the sample-station switcher are under More > Preview tools (everyone sees it, so crew view can switch back).

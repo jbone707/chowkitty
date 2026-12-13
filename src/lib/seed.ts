@@ -183,7 +183,7 @@ export function demoData(today: CalendarDate, kind: DemoKind = "split"): AppData
     });
     for (const who of ["mike", "sofia", "erin", "james"]) cShift.settlements.push({ id: `seed_now_${who}`, date: today, from: who, to: "kitty", amount: 5000, tourId: t.id });
     const kyle = cShift.charges.find((c) => c.tourId === t.id && c.day === 0 && c.memberId === "cov_kyle");
-    if (kyle) cShift.settlements.push({ id: "seed_now_kyle", date: today, from: "cov_kyle", to: cook, amount: kyle.amount, mealId: kyle.id });
+    if (kyle) cShift.settlements.push({ id: "seed_now_kyle", date: today, from: "cov_kyle", to: "kitty", amount: kyle.amount, mealId: kyle.id });
   }
 
   return { version: 2, demo: DEMO_VERSION, demoKind: kind, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
@@ -258,18 +258,17 @@ export function playMonth(shift: Shift, today: CalendarDate, r: () => number): v
     shift.tour = t;
     const skip = SKIPPED.find(([kk]) => kk === k);
     const skipper = skip ? t.days[skip[1]].covers[0]?.id : undefined;
-    // Set amount: roll call makes each day's amounts. Covers pay the cook, who turns the cash in to the kitty.
+    // Set amount: roll call makes each day's amounts. Covers pay the kitty directly.
     if (shift.costMode === "set") {
       t.days.forEach((_, d) => {
         let n = 0;
-        const fresh = chargesForDay(shift, t, d, () => `${id}_charge_${d}_${n++}`).map((c) => (isCrew(c.memberId) ? c : { ...c, to: cook }));
+        const fresh = chargesForDay(shift, t, d, () => `${id}_charge_${d}_${n++}`);
         shift.charges.push(...fresh);
         for (const c of fresh) {
           if (isCrew(c.memberId)) continue;
           const date = addDays(start, d);
           if (c.memberId === skipper) continue;
-          pay({ date, from: c.memberId, to: cook, amount: c.amount, mealId: c.id });
-          pay({ date: addDays(start, 1), from: cook, to: "kitty", amount: c.amount, tourId: id });
+          pay({ date, from: c.memberId, to: "kitty", amount: c.amount, mealId: c.id });
         }
       });
     }

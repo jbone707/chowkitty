@@ -92,7 +92,9 @@ export function chargesForDay(shift: Shift, tour: Tour, day: number, newId: () =
       date: dayDate(tour, day),
       memberId: id,
       amount: crew ? amount(shift.setPrice, id) : coverAmount(id),
-      to: crew ? "kitty" : prev?.to ?? null,
+      // Covers owe their set amount themselves, straight to the kitty (James, 2026-12-13): it never
+      // lands on the cook's balance or on the regular they're covering for.
+      to: "kitty",
     };
   }).filter((c) => c.amount > 0 || c.manual);
 }

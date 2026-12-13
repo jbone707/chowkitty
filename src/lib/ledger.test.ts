@@ -349,7 +349,7 @@ describe("set amount charges from roll call", () => {
     const c = setup("by-day");
     expect(c.filter((x) => x.memberId === "a").map((x) => x.amount)).toEqual([2500, 2500]);
     expect(c.filter((x) => x.memberId === "c").map((x) => x.amount)).toEqual([2500]);
-    expect(c.find((x) => x.memberId === "g")).toMatchObject({ amount: 3000, to: null });
+    expect(c.find((x) => x.memberId === "g")).toMatchObject({ amount: 3000, to: "kitty" });
   });
   it("full amount: once per shift, whatever days they work", () => {
     const c = setup("full");
@@ -596,5 +596,26 @@ describe("set amount a shift (James: $50 a shift, overtime $20 for two meals)", 
   });
   it("adds up like the split demo: what everyone owes is what the kitty is owed", () => {
     expect([...totalOwed(d).values()].reduce((a, b) => a + b, 0)).toBe(netBalances(d).get("kitty") ?? 0);
+  });
+});
+
+describe("a cover owes their own money (James, 2026-12-13)", () => {
+  it("nothing a cover owes lands on the regular they cover for, or on the cook", () => {
+    const base = shift([], { costMode: "set", setPrice: 5000, coverPrice: 2000, coverMeals: 2, plan: [["lunch", "dinner"], ["lunch", "dinner"]], guests: [{ id: "g", name: "G", role: "" }] });
+    const t = startTour(base, "2026-12-13", "t");
+    t.days = [{ here: ["a", "b"], covers: [{ id: "g", forId: "c" }] }, { here: ["a", "b", "c"], covers: [] }];
+    let n = 0;
+    const charges = [0, 1].flatMap((d) => chargesForDay({ ...base, tour: t }, t, d, () => "ch" + n++));
+    const s: Shift = { ...base, tour: t, charges };
+    const g = charges.find((c) => c.memberId === "g")!;
+    expect(g).toMatchObject({ amount: 2000, to: "kitty" });
+    // c was off day 1, covered by g: c pays only for the day they worked.
+    expect(shiftOwed(s).get("c")).toBe(2500);
+    expect(shiftOwed(s).get("a")).toBe(5000);
+    expect(coverTabs(s).map((x) => [x.from, x.to, x.amount])).toEqual([["g", "kitty", 2000]]);
+    // Once g pays, nobody's balance moves but the kitty's.
+    const paid: Shift = { ...s, settlements: [{ id: "p", date: "2026-12-13", from: "g", to: "kitty", amount: 2000, mealId: g.id }] };
+    expect([...shiftOwed(paid)]).toEqual([...shiftOwed(s)]);
+    expect(coverTabs(paid)).toEqual([]);
   });
 });
