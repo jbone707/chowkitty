@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useCloud } from "../lib/cloudStore";
+import { sendClaim } from "../lib/push";
 import { formatMoney } from "../lib/format";
 import { newId } from "../lib/ids";
 import { PAY_APP_NAMES, answerClaim, appsFor, claimPayment, myPayments, payLink, payNote, receiverOf, waitingOnMe, type PayLine } from "../lib/pay";
@@ -18,10 +20,19 @@ export function Pay() {
   const sent = shift.settlements.filter((s) => s.from === me && s.claim && !s.claim.confirmed);
   const first = (id: string) => (id === "kitty" ? "the kitty" : memberName(shift, id).split(" ")[0]);
   const waitingOnTotals = shift.tour && !shift.tour.totalsConfirmed;
+  const cloud = useCloud();
+  // "I paid" on an Android notification opens this screen with ?paid=1.
+  const [fromPush] = useState(() => new URLSearchParams(location.search).get("paid") === "1");
+  useEffect(() => {
+    if (fromPush) history.replaceState(history.state, "", location.pathname + location.hash);
+  }, [fromPush]);
 
   return (
     <div className="stack-lg">
       <h1>Pay</h1>
+      {fromPush && lines.length > 0 && (
+        <div role="status" className="toast">Tap I paid below to confirm, so they can check it came.</div>
+      )}
 
       {toAnswer.length > 0 && (
         <section className="stack" style={{ gap: 8 }} aria-label="Did you get it?">
@@ -33,7 +44,12 @@ export function Pay() {
       {lines.length > 0 ? (
         lines.map((l) => (
           <PayCard key={l.to} line={l} shift={shift} name={first(l.to)}
-            onPaid={(app) => updateShift((x) => claimPayment(x, { id: newId("pay"), from: me, to: l.to, amount: l.amount, app }, today, new Date().toISOString()))} />
+            onPaid={(app) => {
+              const id = newId("pay");
+              updateShift((x) => claimPayment(x, { id, from: me, to: l.to, amount: l.amount, app }, today, new Date().toISOString()));
+              // Ask the person paid to confirm, once the payment has reached the server.
+              if (cloud) void cloud.saved().then((ok) => { if (ok) void sendClaim(cloud.shiftId, id); });
+            }} />
         ))
       ) : toAnswer.length === 0 && (
         <div className="card" style={{ padding: 16 }}>

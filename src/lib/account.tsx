@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import * as api from "./cloud";
+import { turnOff } from "./push";
 import { CloudStoreProvider } from "./cloudStore";
 import { StoreProvider } from "./store";
 import type { MemberId, Shift } from "./types";
@@ -189,6 +190,8 @@ export function AccountRoot({ children }: { children: ReactNode }) {
       location.hash = "";
     },
     signOut: async () => {
+      // This phone stops getting pay reminders for this sign-in (other phones keep theirs).
+      await turnOff().catch(() => undefined);
       await api.signOut();
       setOpen(null);
       setShifts(null);

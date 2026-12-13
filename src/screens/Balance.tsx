@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { centsToInput, formatDate, formatMoney, formatMonth, formatSigned, monthOf, parseMoney } from "../lib/format";
-import { crewCheck, duesPaid, kittySummary, mealShares } from "../lib/ledger";
+import { crewCheck, duesPaid, kittySummary, mealShares, netBalances } from "../lib/ledger";
+import { useCloud } from "../lib/cloudStore";
+import { sendOwe } from "../lib/push";
 import { coverTabs, owedReasons, priorOwed, setOwed, shiftOwed, shiftSpent, totalOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { go, href, usePageTitle } from "../lib/route";
@@ -34,7 +36,17 @@ export function Balance() {
   // Regulars' unpaid earlier shifts are on This Month (James, 2026-12-13).
   const coversOwe = coverTabs(shift).reduce((a, t) => a + t.amount, 0);
   const stillOwed = tour ? [...shiftOwed(shift).values()].filter((v) => v > 0).reduce((a, v) => a + v, 0) + coversOwe : 0;
-  const confirm = (v: boolean) => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, totalsConfirmed: v } }));
+  const cloud = useCloud();
+  const [told, setTold] = useState("");
+  const confirm = (v: boolean) => {
+    updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, totalsConfirmed: v } }));
+    setTold("");
+    if (!v || !cloud) return;
+    // Totals are in: a push to everyone who owes, to pay in one tap.
+    const owe = [...netBalances(shift)].filter(([id, n]) => n < 0 && id !== "kitty").map(([id]) => id);
+    const ids = [...new Set([...owe, ...coverTabs(shift).map((t) => t.from)])];
+    if (ids.length) void cloud.saved().then((ok): Promise<"sent" | "none"> | "none" => (ok ? sendOwe(cloud.shiftId, ids) : "none")).then((r) => r === "sent" && setTold("Pay reminders sent."));
+  };
 
   return (
     <div className="stack-lg">
@@ -78,7 +90,7 @@ export function Balance() {
       {tour && (
         confirmed ? (
           <div className="card" style={{ padding: 14, background: "var(--green-tint)", borderColor: "transparent" }} role="status">
-            <div style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ Totals confirmed. The crew can pay.</div>
+            <div style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ Totals confirmed. The crew can pay.{told ? ` ${told}` : ""}</div>
             <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => confirm(false)}>Undo</button>
           </div>
         ) : (

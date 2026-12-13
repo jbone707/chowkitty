@@ -86,6 +86,16 @@ export class SyncedShift {
     if (this.queue.length) await this.run();
   }
 
+  /** Resolves once every change made so far has reached the server (true), or gave up (false). */
+  async settled(timeoutMs = 15_000): Promise<boolean> {
+    const end = Date.now() + timeoutMs;
+    while (this.running || this.queue.length) {
+      if (this.waiting || Date.now() > end) return false;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return !this.note;
+  }
+
   clearNote() {
     this.note = "";
     this.emit();

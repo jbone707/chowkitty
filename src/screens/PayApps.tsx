@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { PAY_APPS, PAY_APP_NAMES, cleanHandle, handleProblem, setHandles } from "../lib/pay";
 import { back, usePageTitle } from "../lib/route";
 import { useStore } from "../lib/store";
+import { PushCard } from "../components/PushCard";
 import type { PayApp, PayHandles } from "../lib/types";
 
 const HINTS: Record<PayApp, string> = {
@@ -66,6 +67,7 @@ export function PayApps() {
         </fieldset>
       )}
       <button className="btn primary" type="submit">Save</button>
+      <PushCard />
       {saved && (
         <div role="status" className="card" style={{ padding: 14, background: "var(--green-tint)", borderColor: "transparent", color: "var(--green-ink)", fontWeight: 700 }}>
           ✓ Saved.{" "}

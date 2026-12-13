@@ -22,6 +22,8 @@ export interface CloudShift {
   removeAccess: (memberId: MemberId) => Promise<void>;
   /** A general invite for someone new to Chowkitty (not access to this shift). */
   invitePerson: (name: string) => Promise<{ link: string; personId: string }>;
+  /** Wait until this phone's changes are saved (before asking the server to send a push about them). */
+  saved: () => Promise<boolean>;
 }
 
 const CloudCtx = createContext<CloudShift | null>(null);
@@ -123,6 +125,7 @@ export function CloudStoreProvider({ shiftId, userId, first, meId, children, onG
     clearNote: () => books.clearNote(),
     invite: (memberId) => api.createInvite(shiftId, memberId),
     invitePerson: (name) => api.invitePerson(shiftId, name),
+    saved: () => books.settled(),
     removeAccess: async (memberId) => {
       await api.removeAccess(shiftId, memberId);
       await refreshJoined();

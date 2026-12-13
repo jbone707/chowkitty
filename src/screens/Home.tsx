@@ -8,6 +8,8 @@ import { addDays, currentDay, dayDate, mealEaters, nextMeal, peopleHere, receipt
 import { cookCounts } from "../lib/wrapup";
 import { go, href, usePageTitle } from "../lib/route";
 import { appsFor, waitingOnMe } from "../lib/pay";
+import { PushCard } from "../components/PushCard";
+import { useCloud } from "../lib/cloudStore";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, PlannedMeal } from "../lib/types";
 
@@ -26,6 +28,7 @@ export function Home() {
   // Who to pay: the treasurer (for the kitty), or straight to whoever bought the food.
   const treasurerFirst = shift.treasurerId === me ? "the kitty" : memberName(shift, shift.treasurerId).split(" ")[0];
   const toAnswer = waitingOnMe(shift, me, today);
+  const cloud = useCloud();
   const hasPayApp = appsFor(shift.members.find((m) => m.id === me)?.pay).length > 0;
   const payWho = shift.payThrough === "shopper"
     ? `Pay ${suggestTransfers(netBalances(shift)).filter((t) => t.from === me).map((t) => `${memberName(shift, t.to).split(" ")[0]} ${formatMoney(t.amount)}`).join(", ") || "the cook"}`
@@ -95,6 +98,8 @@ export function Home() {
           {!hasPayApp && <a className="small" href={href("payapps")}>Add how you get paid</a>}
         </div>
       )}
+
+      {cloud && <PushCard compact />}
 
       {rollDue && next && isTreasurer ? (
         <section className="card" style={{ padding: 16 }} aria-label="Roll call">
