@@ -147,3 +147,10 @@ wrap-up. Say "pays them back", not "reimburse", on screen.
 - A cover owes their own money (James, 2026-12-13): on a set amount they pay the kitty directly. Nothing they owe touches the cook or the regular they cover for; a regular who is off pays only for days worked.
 - Two sample stations: More > Crew > Saved on this phone > Sample station (Split the receipts / $50 a shift).
 - More (James, 2026-12-13): "Crew and cook rotation" removed. Rotation lives on Run Shift and Me. The crew list, Add someone and Co-treasurers are a Crew section at the bottom of Settings. View-as and the sample-station switcher are under More > Preview tools (everyone sees it, so crew view can switch back).
+
+## v1 status (James, 2026-12-13): done
+v1 is a tracking-only, phone-first preview. Data stays on the phone (localStorage). Next, in order:
+1. Deploy to Vercel. James adds ANTHROPIC_API_KEY there himself (never in chat or the repo).
+2. Test a real receipt scan on the deployed app.
+3. Shared crew accounts (likely Supabase), with each shift at each station fully isolated.
+4. Real payments (Stripe) later; the chowkitty.com hookup is v2.
