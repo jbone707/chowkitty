@@ -65,18 +65,28 @@ Each shift at each station has its own kitty and one treasurer.
   first, keeps it while offline, and drops it with the server's sentence when refused.
   Known limit: crew can read their whole shift's document through the API (kitty balance
   included); hiding the kitty from crew is the screen's job only.
-- **Sign-in** (2026-12-13). Email link, no passwords. Sign out ends this phone only. The treasurer
+- **Sign-in** (2026-12-13, changed same day by James: emailed links were "very annoying"). Email and
+  password, or Continue with Google; people stay signed in until they sign out. Forgot password
+  emails a reset link; Your account has Set or change your password (older link-only accounts use it
+  once). Supabase "Confirm email" is off so sign-up is instant. Sign out ends this phone only. The treasurer
   invites each person with a personal link (Settings > Crew > Invite): used once, 14 days, and
   joining links the sign-in to that name on the crew list. Taking someone off the crew list, or
-  "Turn off sign-in", removes their access. A signed-in person on no shift can start one and
-  becomes its treasurer. Supabase's own email only reaches the project's team; Resend on
+  "Turn off sign-in", removes their access. Invites are optional now (see Joining below). Supabase's own email only reaches the project's team; Resend on
   chowkitty.com is next (James, 2026-12-13), and then the email can carry a code as well.
 - **Stations and shifts come from a list** (2026-12-13, James: "station 1-11 and shifts A B C ...
   so if we want to do a department recap it will all be consistent"). `public.departments` holds
   the list (one department, `main`: 11 stations, A/B/C); Start Your Shift reads it through
-  `start_options`, and the database refuses anything else. One kitty per station and shift; a
-  second person picking a taken one is told to ask its treasurer for an invite. A shift's station
+  `start_options`, and the database refuses anything else. One kitty per station and shift. A shift's station
   and shift can't be renamed. A department recap is later work; isolation is unchanged.
+- **Departments and joining, no invite needed** (2026-12-13, James: "they just get added to that
+  shift ... people need the ability to change stations or shifts"). Migration 0005: the first
+  department is "Santa Rosa Fire" (id `main`). Find Your Shift picks department, station, shift and
+  your name: a taken shift is joined right away (`join_shift`, claims an unclaimed crew name that
+  matches, else adds you as Crew); a free one is started with you as treasurer. Your account lists
+  your shifts with Open and Leave, plus Join another station or shift. The main treasurer can't
+  leave (`leave_shift` refuses) until they hand the job over in Settings > Crew > Make someone
+  else treasurer (on a shared shift, only to someone who has signed in to it). The site is
+  www.chowkitty.com (apex redirects there); Supabase Site URL matches.
 - **People directory, whole department, names only** (2026-12-13, James chose it). Typing a name
   for a cover, guest, guest cook or new crew member suggests people this shift had before, then
   anyone signed in to the department (`search_people`: name and home station and shift, nothing

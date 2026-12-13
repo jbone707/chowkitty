@@ -7,9 +7,10 @@ import type { Shift } from "./types";
  * real shift starts where the samples do. Shared books are repaired against this, never
  * against the sample crew, so no made-up names can leak into a real shift.
  */
-export function blankShift(station: string, name: string, treasurerName: string, id = newId("member")): Shift {
+export function blankShift(station: string, name: string, treasurerName: string, id = newId("member"), departmentId?: string): Shift {
   return {
     id: newId("shift"),
+    ...(departmentId ? { departmentId } : {}),
     station: station.trim(),
     name: name.trim(),
     treasurerId: id,

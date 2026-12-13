@@ -5,7 +5,7 @@ import { turnOff } from "./push";
 import { CloudStoreProvider } from "./cloudStore";
 import { StoreProvider } from "./store";
 import type { MemberId, Shift } from "./types";
-import { Joining, SignIn, StartShift, Loading } from "../screens/SignIn";
+import { Joining, NewPassword, SignIn, StartShift, Loading } from "../screens/SignIn";
 
 // Which books this phone shows (shared crew accounts, 2026-12-13):
 //  - no Supabase settings in this build: the sample stations, as in v1;
@@ -27,12 +27,17 @@ export interface Account {
   trySample: () => void;
   leaveSample: () => void;
   switchShift: (id: string) => void;
+  /** Just joined or started another shift: open it. */
+  joined: (id: string) => Promise<void>;
+  /** Leave a shift (not as its main treasurer). */
+  leave: (id: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const AccountCtx = createContext<Account>({
   ready: false, email: null, sample: true, shifts: [], shiftId: null,
-  trySample: () => undefined, leaveSample: () => undefined, switchShift: () => undefined, signOut: async () => undefined,
+  trySample: () => undefined, leaveSample: () => undefined, switchShift: () => undefined,
+  joined: async () => undefined, leave: async () => undefined, signOut: async () => undefined,
 });
 
 export function useAccount(): Account {
@@ -92,10 +97,18 @@ export function AccountRoot({ children }: { children: ReactNode }) {
     }
   }, [join, sample]);
 
+  // Opened from a "set a new password" email: ask for the new password before anything else.
+  const [recovering, setRecovering] = useState(() => api.cloudReady && /(^|[#&])type=recovery(&|$)/.test(location.hash));
+
   useEffect(() => {
     if (!api.cloudReady) return;
     void api.getSession().then((s) => setSession(s));
-    return api.onSessionChange((s) => setSession(s));
+    const offRecovery = api.onPasswordRecovery(() => setRecovering(true));
+    const offSession = api.onSessionChange((s) => setSession(s));
+    return () => {
+      offRecovery();
+      offSession();
+    };
   }, []);
 
   const userId = session?.user.id ?? null;
@@ -189,6 +202,22 @@ export function AccountRoot({ children }: { children: ReactNode }) {
       setOpen(null);
       location.hash = "";
     },
+    joined: async (id) => {
+      writeFlag(LAST, id);
+      setPick(id);
+      setOpen(null);
+      await loadShifts();
+      location.hash = "";
+    },
+    leave: async (id) => {
+      await api.leaveShift(id);
+      if (open?.shiftId === id) {
+        writeFlag(LAST, null);
+        setPick(null);
+        setOpen(null);
+      }
+      await loadShifts();
+    },
     signOut: async () => {
       // This phone stops getting pay reminders for this sign-in (other phones keep theirs).
       await turnOff().catch(() => undefined);
@@ -203,6 +232,7 @@ export function AccountRoot({ children }: { children: ReactNode }) {
   if (sample) body = <StoreProvider>{children}</StoreProvider>;
   else if (session === undefined) body = <Loading />;
   else if (!session) body = <SignIn join={join} />;
+  else if (recovering) body = <NewPassword onDone={() => setRecovering(false)} />;
   else if (shifts === null || (join && !problem)) body = <Joining />;
   else if (!shifts.length) body = <StartShift problem={problem} welcome={welcome} onCreated={(id) => { writeFlag(LAST, id); setPick(id); void loadShifts(); }} />;
   else if (!open) body = problem ? <StartShift problem={problem} onCreated={() => void loadShifts()} /> : <Loading />;

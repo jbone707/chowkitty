@@ -124,3 +124,7 @@ h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 800; 
 .suggest button.row + button.row { border-top: 1px solid var(--line-soft); }
 /* Sign-in cat: decoration only, never taller than a short strip. */
 .hungry-cat { display: block; width: 100%; height: auto; max-height: 170px; margin: -8px 0 -12px; overflow: visible; }
+/* Sign in with Google: white button with the four-color G, per Google's button guidance. */
+.btn.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.or { display: flex; align-items: center; gap: 10px; color: var(--muted, #6b6b6b); font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }

@@ -239,6 +239,8 @@ export type SettleMode = "cook" | "tab" | "kitty";
 
 export interface Shift {
   id: string;
+  /** Which department's list the station and shift come from (shared accounts; 'main' is Santa Rosa Fire). */
+  departmentId?: string;
   station: string;
   name: string;
   treasurerId: MemberId;

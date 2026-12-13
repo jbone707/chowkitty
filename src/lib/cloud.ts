@@ -49,7 +49,14 @@ export function friendly(e: unknown): string {
   if (isOffline(err)) return "Couldn't reach Chowkitty. Check your signal and try again.";
   if (err?.code && OURS.has(err.code) && err.message && !/^permission denied/i.test(err.message)) return err.message;
   if (err?.code === "42501") return "Only the treasurer can do that.";
-  if (/rate limit|too many/i.test(err?.message ?? "")) return "Too many tries. Wait a minute, then try again.";
+  const m = err?.message ?? "";
+  if ((err?.code as string) === "user_already_exists" || /already registered|already exists/i.test(m)) return "That email already has an account. Sign in instead.";
+  if (/invalid login credentials|invalid_credentials/i.test(m) || err?.code === "invalid_credentials") return "That email and password don't match. Try again, or tap Forgot password.";
+  if (/provider is not enabled|unsupported provider/i.test(m)) return "Google sign-in isn't switched on yet. Use your email and a password for now.";
+  if (/email not confirmed/i.test(m)) return "Open the confirmation email we sent, then sign in.";
+  if (/password/i.test(m) && /(at least|characters|weak|short)/i.test(m)) return `Use at least ${MIN_PASSWORD} characters for your password.`;
+  if (/same.*password|different from the old/i.test(m)) return "That's already your password.";
+  if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a minute, then try again.";
   if (/expired|invalid/i.test(err?.message ?? "")) return "That code didn't work. Check it, or ask for a new email.";
   return "Something went wrong. Try again.";
 }
@@ -83,6 +90,53 @@ export async function sendSignIn(email: string, joinToken: string | null): Promi
 
 export async function verifyCode(email: string, code: string): Promise<void> {
   const { error } = await need().auth.verifyOtp({ email, token: code, type: "email" });
+  if (error) throw error;
+}
+
+// Email and password (James, 2026-12-13: "the email thing is very annoying"). Sign-up gives a
+// session straight away once Supabase's "Confirm email" is off; with it on, signedIn is false
+// and the person has to open a confirmation email first.
+
+export async function signUpWithPassword(email: string, password: string): Promise<{ signedIn: boolean }> {
+  const { data, error } = await need().auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) throw error;
+  // Supabase hides whether an address already has an account: no identities means it does.
+  if (data.user && !data.session && (data.user.identities?.length ?? 0) === 0) {
+    throw { code: "user_already_exists", message: "That email already has an account. Sign in instead." };
+  }
+  return { signedIn: !!data.session };
+}
+
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  const { error } = await need().auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
+/** Email a link that opens the app ready to set a new password. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  const { error } = await need().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) throw error;
+}
+
+/** Set or change the signed-in person's password. */
+export async function setPassword(password: string): Promise<void> {
+  const { error } = await need().auth.updateUser({ password });
+  if (error) throw error;
+}
+
+/** Called when the app was opened from a password reset email. */
+export function onPasswordRecovery(fn: () => void): () => void {
+  const { data } = need().auth.onAuthStateChange((e) => {
+    if (e === "PASSWORD_RECOVERY") fn();
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+export const MIN_PASSWORD = 8;
+
+/** Off to Google and back. Any invite link waiting on this phone is kept and used on return. */
+export async function signInWithGoogle(): Promise<void> {
+  const { error } = await need().auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
   if (error) throw error;
 }
 
@@ -125,11 +179,18 @@ export async function createShift(doc: Shift): Promise<string> {
 }
 
 /** The stations and shifts a new kitty can be started for (James, 2026-12-13: a fixed list). */
-export async function startOptions(): Promise<{ stations: string[]; shifts: string[] }> {
-  const { data, error } = await need().rpc("start_options");
+export async function startOptions(department = "main"): Promise<{ stations: string[]; shifts: string[] }> {
+  const { data, error } = await need().rpc("start_options", { p_department: department });
   if (error) throw error;
   const row = (data as { stations: string[]; shifts: string[] }[] | null)?.[0];
   return { stations: row?.stations ?? [], shifts: row?.shifts ?? [] };
+}
+
+/** The departments to pick from at first sign-in (Santa Rosa Fire first, 2026-12-13). */
+export async function departmentOptions(): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await need().rpc("department_options");
+  if (error) throw error;
+  return (data as { id: string; name: string }[] | null) ?? [];
 }
 
 /** Who on this shift has joined, by their person on the crew list. */
@@ -247,4 +308,26 @@ export async function shareLink(link: string, text: string): Promise<"shared" | 
   } catch {
     throw new Error("Couldn't copy. Press and hold the link to copy it.");
   }
+}
+
+// ------------------------------------------------------------------ joining and leaving (0005)
+
+/** Stations and shifts in the department that already have a kitty, as "Station 5|A Shift". */
+export async function kittiesIn(department: string): Promise<Set<string>> {
+  const { data, error } = await need().rpc("kitties_in", { p_department: department });
+  if (error) throw error;
+  return new Set(((data as { station: string; shift: string }[] | null) ?? []).map((k) => `${k.station}|${k.shift}`));
+}
+
+/** Join a shift's kitty as crew, no invite needed (James, 2026-12-13). */
+export async function joinShift(department: string, station: string, shift: string, name: string): Promise<string> {
+  const { data, error } = await need().rpc("join_shift", { p_department: department, p_station: station, p_shift: shift, p_name: name });
+  if (error) throw error;
+  return data as string;
+}
+
+/** Leave a shift (moving to another one). The main treasurer hands the job over first. */
+export async function leaveShift(shiftId: string): Promise<void> {
+  const { error } = await need().rpc("leave_shift", { p_shift: shiftId });
+  if (error) throw error;
 }
