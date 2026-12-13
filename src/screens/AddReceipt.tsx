@@ -3,7 +3,7 @@ import { ReceiptScan } from "../components/ReceiptScan";
 import { centsToInput, formatMoney, parseMoney } from "../lib/format";
 import { newId } from "../lib/ids";
 import { nextMeal, receiptsTotal, resolveCooks } from "../lib/tour";
-import { focusMeal, go, href, usePageTitle } from "../lib/route";
+import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { MemberId, Receipt } from "../lib/types";
 
@@ -46,7 +46,7 @@ export function AddReceipt({ onSaved }: { onSaved: (msg: string) => void }) {
     const entry = { id: newId("receipt"), by, amount, receipt: scanned ? { ...scanned, total: amount } : null };
     updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, meals: s.tour.meals.map((m) => (m.id === meal.id ? { ...m, receipts: [...m.receipts, entry] } : m)) } }));
     onSaved(`Receipt added. ${forWhat[0].toUpperCase() + forWhat.slice(1)} is ${formatMoney(soFar + amount)} so far.`);
-    go("home");
+    finish();
   }
 
   return (

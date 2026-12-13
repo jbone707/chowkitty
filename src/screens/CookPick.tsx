@@ -3,7 +3,7 @@ import { RotationList } from "../components/RotationList";
 import { mealKindLabel } from "../lib/format";
 import { newId } from "../lib/ids";
 import { peopleHere, shiftCook } from "../lib/tour";
-import { focusMeal, go, href, usePageTitle } from "../lib/route";
+import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { MemberId, Shift } from "../lib/types";
 
@@ -44,7 +44,7 @@ export function CookPick() {
   function pick(id: MemberId | null) {
     if (meal) {
       editTour((t) => ({ ...t, meals: t.meals.map((m) => (m.id === meal.id ? { ...m, cook: id === shiftCook(shift, tour!, meal.day) ? null : id } : m)) }));
-      go("home");
+      finish();
       return;
     }
     editTour((t) => ({ ...t, cooks: t.cooks.map((c, i) => (i === day ? id : c)) }));
@@ -168,14 +168,14 @@ export function CookPick() {
       </form>
 
       {meal ? (
-        <button type="button" className="link-btn muted" onClick={() => { editTour((t) => ({ ...t, meals: t.meals.map((m) => (m.id === meal.id ? { ...m, status: "skipped" as const } : m)) })); go("home"); }}>
+        <button type="button" className="link-btn muted" onClick={() => { editTour((t) => ({ ...t, meals: t.meals.map((m) => (m.id === meal.id ? { ...m, status: "skipped" as const } : m)) })); finish(); }}>
           No {meal.kind} this time (training, call)
         </button>
       ) : (
         <button className="btn primary" onClick={() => {
           // Confirming locks in the suggested cook too, so the rotation can't shift under them.
           editTour((t) => ({ ...t, cooks: t.cooks.map((c, i) => (i === 0 ? c ?? shiftCook(shift, tour, 0) : c)), cookConfirmed: true }));
-          go("home");
+          finish();
         }}>Confirm the cook{days > 1 ? "s" : ""}</button>
       )}
     </div>

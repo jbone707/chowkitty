@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactElement } from "react";
 import { HomeIcon, MeIcon, MoreIcon, SettleIcon } from "./components/icons";
-import { href, useRoute, type Route } from "./lib/route";
+import { go, href, parseRoute, useRoute, type Route } from "./lib/route";
 import { useStore } from "./lib/store";
+import { EdgeSwipe } from "./components/EdgeSwipe";
 import { Home } from "./screens/Home";
 import { ControlPanel } from "./screens/ControlPanel";
 import { AddReceipt } from "./screens/AddReceipt";
@@ -28,6 +29,19 @@ export function App() {
   // Lives here, above the screens, so it survives the screen change after a save.
   const [toast, setToast] = useState("");
 
+  // In-app links become history entries the app knows about, so Back (button or swipe) steps back one page.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href^='#']") as HTMLAnchorElement | null;
+      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+      e.preventDefault();
+      const r = parseRoute(a.getAttribute("href") ?? "#");
+      if (r !== parseRoute(location.hash)) go(r);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 6000);
@@ -43,6 +57,7 @@ export function App() {
         </a>
         <div className="pill">{shift.station} · {shift.name}</div>
       </header>
+      <EdgeSwipe enabled={route !== "home"} />
       <main>
         {toast && (route === "home" || route === "me") && <div role="status" className="toast" style={{ marginBottom: 14 }}>{toast}</div>}
         {route === "home" && (isTreasurer ? <ControlPanel /> : <Home />)}

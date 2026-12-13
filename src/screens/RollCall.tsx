@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { formatDate } from "../lib/format";
 import { newId } from "../lib/ids";
 import { chargesForDay, dayDate } from "../lib/tour";
-import { go, href, usePageTitle } from "../lib/route";
+import { finish, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Cover, Member, MemberId } from "../lib/types";
 
@@ -72,7 +72,7 @@ export function RollCall() {
       }
       return next;
     });
-    go("home");
+    finish();
   }
 
   return (

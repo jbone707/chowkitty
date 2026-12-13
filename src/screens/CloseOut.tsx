@@ -5,7 +5,7 @@ import { newId } from "../lib/ids";
 import { afterCooked } from "../lib/rotation";
 import { crewCheck, mainShopper, mealShares } from "../lib/ledger";
 import { addDays, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook } from "../lib/tour";
-import { focusMeal, go, href, usePageTitle } from "../lib/route";
+import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, Member, MemberId, Receipt } from "../lib/types";
 
@@ -117,7 +117,7 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
     }));
     const due = nonCrew.length ? ` ${nonCrew.length === 1 ? memberName({ ...shift, guests: [...shift.guests, ...extras] }, nonCrew[0]) + " pays" : nonCrew.length + " non-crew pay"} ${memberName(shift, shopperTo)} today.` : "";
     onSaved(`${mealKindLabel(planned.kind)} logged.${setAmount ? ` The kitty pays ${shopperNames} back.` : ` ${formatMoney(crewShare)} a plate.`}${due}`);
-    go("home");
+    finish();
   }
 
   const toggleEater = (id: MemberId) => setEaters((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
