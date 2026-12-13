@@ -3,7 +3,8 @@ import { centsToInput, formatDate, formatMoney, formatMonth, formatSigned, month
 import { crewCheck, duesPaid, kittySummary, mealShares } from "../lib/ledger";
 import { coverTabs, owedReasons, priorOwed, setOwed, shiftOwed, shiftSpent, totalOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
-import { go, usePageTitle } from "../lib/route";
+import { go, href, usePageTitle } from "../lib/route";
+import { paymentCheck } from "../lib/pay";
 import { CalendarIcon } from "../components/icons";
 import { memberName, useStore } from "../lib/store";
 import type { Cents, MemberId } from "../lib/types";
@@ -69,6 +70,8 @@ export function Balance() {
           </div>
         )}
       </section>
+
+      <CheckLink />
 
       {monthly ? <MonthList /> : <ShiftList />}
 
@@ -300,7 +303,7 @@ function ShiftRows() {
     return (
       <PayRow key={m.id} name={m.name} note={noteFor(m.id, false)} amount={Math.max(0, v)}
         paid={v <= 0 && mine.length > 0} paidAmount={mine.reduce((a, x) => a + x.amount, 0)}
-        paidLabel={mine.length > 1 && new Set(mine.map((x) => x.to)).size > 1 ? `Paid ${[...new Set(mine.map((x) => (x.to === "kitty" ? "kitty" : first(x.to))))].join(" and ")}` : last ? (last.to === "kitty" ? "Paid to kitty" : `Paid ${first(last.to)}`) : undefined}
+        paidLabel={mine.some((x) => x.claim && !x.claim.confirmed) ? "Says paid, not confirmed" : mine.length > 1 && new Set(mine.map((x) => x.to)).size > 1 ? `Paid ${[...new Set(mine.map((x) => (x.to === "kitty" ? "kitty" : first(x.to))))].join(" and ")}` : last ? (last.to === "kitty" ? "Paid to kitty" : `Paid ${first(last.to)}`) : undefined}
         onSave={(n) => updateShift((s) => setOwed(s, m.id, n, newId("adjust"), today))}
         choices={cookFirst ? [...toCook, toKitty] : [toKitty, ...toCook]} split={split}
         onPaid={toKitty.run} onUndo={() => undo(m.id, false)} />
@@ -357,6 +360,19 @@ function ShiftRows() {
       )}
       <div className="small">Tap an amount to change it. Unpaid earlier shifts are on This Month.</div>
     </section>
+  );
+}
+
+/** The month-end check, with how many need a look. */
+function CheckLink() {
+  const { shift, today } = useStore();
+  const c = paymentCheck(shift, monthOf(today), today);
+  const n = c.unconfirmed.length + c.disputed.length + c.never.length;
+  return (
+    <a className="quiet-link" href={href("check")} style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+      Check payments
+      <span className="small" style={{ color: n ? "var(--red)" : "var(--green-ink)", fontWeight: 700 }}>{n ? `${n} to look at` : "✓ All clear"}</span>
+    </a>
   );
 }
 

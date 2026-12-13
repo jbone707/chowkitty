@@ -21,13 +21,16 @@ import { Crew } from "./screens/Crew";
 import { WrapUp } from "./screens/WrapUp";
 import { AccountScreen } from "./screens/Account";
 import { useCloud } from "./lib/cloudStore";
+import { Pay } from "./screens/Pay";
+import { PayApps } from "./screens/PayApps";
+import { PaymentCheck } from "./screens/PaymentCheck";
 
 const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Route[] }[] = [
   // Me is first and the same for everyone. Run Shift is the treasurer's control panel.
-  { route: "home", label: "Me", icon: MeIcon, also: ["me", "receipt"] },
+  { route: "home", label: "Me", icon: MeIcon, also: ["me", "receipt", "pay", "payapps"] },
   { route: "run", label: "Run Shift", icon: HomeIcon, also: ["here", "cook", "meals", "close", "eat", "calendar", "past"] },
   // The treasurer's Balance replaces Settle Up in their tabs; Settle Up is a link from it.
-  { route: "balance", label: "Balance", icon: KittyIcon, also: ["settle"] },
+  { route: "balance", label: "Balance", icon: KittyIcon, also: ["settle", "check"] },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
   { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up", "account"] },
 ];
@@ -77,6 +80,9 @@ export function App() {
         )}
         {toast && (route === "home" || route === "me" || route === "run") && <div role="status" className="toast" style={{ marginBottom: 14 }}>{toast}</div>}
         {(route === "home" || route === "me") && <Home />}
+        {route === "pay" && <Pay />}
+        {route === "payapps" && <PayApps />}
+        {route === "check" && (isTreasurer ? <PaymentCheck /> : <Home />)}
         {route === "run" && (isTreasurer ? <ControlPanel /> : <Home />)}
         {route === "calendar" && (isTreasurer ? <ShiftCalendar /> : <Home />)}
         {route === "past" && (isTreasurer ? <PastShift /> : <Home />)}

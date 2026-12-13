@@ -6,7 +6,8 @@ import { priorOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { addDays, currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, rotationView, shiftCook, startTour, tourComplete, tourCooks } from "../lib/tour";
 import { cookCounts } from "../lib/wrapup";
-import { go, usePageTitle } from "../lib/route";
+import { go, href, usePageTitle } from "../lib/route";
+import { appsFor, waitingOnMe } from "../lib/pay";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, PlannedMeal } from "../lib/types";
 
@@ -24,6 +25,8 @@ export function Home() {
   const carriedLine = carried > 0 ? <span className="small" style={{ display: "block" }}>Includes {formatMoney(carried)} from earlier shifts</span> : null;
   // Who to pay: the treasurer (for the kitty), or straight to whoever bought the food.
   const treasurerFirst = shift.treasurerId === me ? "the kitty" : memberName(shift, shift.treasurerId).split(" ")[0];
+  const toAnswer = waitingOnMe(shift, me, today);
+  const hasPayApp = appsFor(shift.members.find((m) => m.id === me)?.pay).length > 0;
   const payWho = shift.payThrough === "shopper"
     ? `Pay ${suggestTransfers(netBalances(shift)).filter((t) => t.from === me).map((t) => `${memberName(shift, t.to).split(" ")[0]} ${formatMoney(t.amount)}`).join(", ") || "the cook"}`
     : `Pay ${treasurerFirst === "the kitty" ? "the kitty" : `${treasurerFirst} for the kitty`}`;
@@ -70,12 +73,26 @@ export function Home() {
           <span className="small">Waiting for {shift.treasurerId === me ? "you" : memberName(shift, shift.treasurerId).split(" ")[0]} to confirm totals</span>
         </div>
       )}
-      {mine !== 0 && (mine > 0 || shift.tour?.totalsConfirmed) && (
+      {toAnswer.length > 0 && (
+        <a className="card" href={href("pay")} style={{ padding: 14, display: "block", color: "inherit", textDecoration: "none", borderColor: "var(--ink)" }}>
+          <div style={{ fontWeight: 700 }}>
+            {toAnswer.length === 1
+              ? `${memberName(shift, toAnswer[0].from).split(" ")[0]} says they paid ${toAnswer[0].to === "kitty" ? "the kitty" : "you"} ${formatMoney(toAnswer[0].amount)}`
+              : `${toAnswer.length} people say they paid ${toAnswer.every((t) => t.to === "kitty") ? "the kitty" : "you"}`}
+          </div>
+          <div className="small">Tap to say whether it came.</div>
+        </a>
+      )}
+      {mine < 0 && shift.tour?.totalsConfirmed && (
+        <section className="card" style={{ padding: 16 }} aria-label="What you owe">
+          <div>You owe <span className="num" style={{ color: "var(--red)", fontWeight: 700 }}>{formatMoney(mine)}</span>. {payWho}{carriedLine}</div>
+          <button className="btn primary" style={{ width: "100%", marginTop: 10 }} onClick={() => go("pay")}>Pay {formatMoney(mine)}</button>
+        </section>
+      )}
+      {mine > 0 && (
         <div className="quiet-link" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", cursor: "default" }}>
-          <span>
-            {mine < 0 && shift.tour?.totalsConfirmed ? <>You owe <span className="num" style={{ color: "var(--red)", fontWeight: 700 }}>{formatMoney(mine)}</span>. {payWho}</> : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
-            {mine < 0 && shift.tour?.totalsConfirmed && carriedLine}
-          </span>
+          <span>You're owed {formatMoney(mine)}</span>
+          {!hasPayApp && <a className="small" href={href("payapps")}>Add how you get paid</a>}
         </div>
       )}
 
