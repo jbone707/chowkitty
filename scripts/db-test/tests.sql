@@ -58,6 +58,9 @@ select t.as_user('x');
 select t.ok((select cardinality(stations) = 11 and stations[11] = 'Station 11' and shifts = array['A Shift','B Shift','C Shift'] from public.start_options()), 'start options are Station 1-11 and A, B, C');
 select t.refused($$select public.create_shift('{"station": "Station 12", "name": "A Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a station off the list is refused');
 select t.refused($$select public.create_shift('{"station": "Station 3", "name": "D Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a shift off the list is refused');
+-- departments by name (0005)
+select t.ok((select array_agg(name) = array['Santa Rosa Fire'] from public.department_options()), 'the department to pick is Santa Rosa Fire');
+select t.refused($$select public.create_shift('{"departmentId": "nowhere", "station": "Station 3", "name": "A Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a department off the list is refused');
 select t.refused($$select public.create_shift('{"station": "station 3", "name": "A shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a typed lookalike is refused');
 select t.refused($$select public.create_shift('{"station": "Station 7", "name": "C Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '23505', 'one kitty per station and shift');
 select t.ok((select count(*) from public.shifts) = 0, 'a refused start leaves nothing behind');
@@ -227,7 +230,14 @@ select t.ok(public.my_push_count() = 1, 'dropping through a shift Cal is not on 
 select public.forget_push_subscription('https://push.example/cal1');
 select t.ok(public.my_push_count() = 0, 'Cal turns reminders off');
 
+set role anon;
+select t.as_user('');
+select t.refused($$select * from public.department_options()$$, '42501', 'signed-out phones cannot list departments');
+set role authenticated;
+select t.as_user('x');
+select set_config('t.d', public.create_shift('{"departmentId": "main", "station": "Station 2", "name": "A Shift", "treasurerId": "q", "members": [{"id": "q", "name": "Quinn"}]}'::jsonb)::text, false);
 reset role;
+select t.ok((select department_id = 'main' from public.shifts where id = current_setting('t.d')::uuid), 'a new kitty lands in the department picked');
 select t.refused($$update public.shifts set station = 'Stn 7' where station = 'Station 7'$$, '23514', 'the table itself refuses a station not named Station N');
-select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 4, 'all four ledger rows recorded with a hash');
+select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 5, 'all five ledger rows recorded with a hash');
 \echo 'all database checks passed'

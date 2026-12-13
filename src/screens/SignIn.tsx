@@ -238,6 +238,8 @@ export function NewPassword({ onDone, inFrame = true }: { onDone: () => void; in
 /** Signed in but on no shift yet: start one as its treasurer. */
 export function StartShift({ problem, welcome = false, onCreated }: { problem: string; welcome?: boolean; onCreated: (id: string) => void }) {
   const { email, signOut, trySample } = useAccount();
+  const [depts, setDepts] = useState<{ id: string; name: string }[] | null>(null);
+  const [dept, setDept] = useState("");
   const [station, setStation] = useState("");
   const [name, setName] = useState("");
   const [me, setMe] = useState("");
@@ -248,19 +250,34 @@ export function StartShift({ problem, welcome = false, onCreated }: { problem: s
   const [options, setOptions] = useState<{ stations: string[]; shifts: string[] } | null>(null);
   usePageTitle("Start Your Shift");
 
+  // First the department (James, 2026-12-13: Santa Rosa Fire is the first), then its stations.
   useEffect(() => {
-    api.startOptions().then(setOptions).catch((x) => setErr(api.friendly(x)));
+    api.departmentOptions()
+      .then((d) => {
+        setDepts(d);
+        if (d.length === 1) setDept(d[0].id);
+      })
+      .catch((x) => setErr(api.friendly(x)));
   }, []);
+
+  useEffect(() => {
+    setOptions(null);
+    setStation("");
+    setName("");
+    if (!dept) return;
+    api.startOptions(dept).then(setOptions).catch((x) => setErr(api.friendly(x)));
+  }, [dept]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
+    if (!dept) return setErr("Pick your department.");
     if (!station) return setErr("Pick your station.");
     if (!name) return setErr("Pick your shift.");
     if (!me.trim()) return setErr("Enter your name the way the crew knows it, like Mike R.");
     setErr("");
     setBusy(true);
     try {
-      onCreated(await api.createShift(blankShift(station, name, me)));
+      onCreated(await api.createShift(blankShift(station, name, me, undefined, dept)));
     } catch (x) {
       setErr(api.friendly(x));
       setBusy(false);
@@ -282,9 +299,16 @@ export function StartShift({ problem, welcome = false, onCreated }: { problem: s
       <div className="small">Got an invite link from your treasurer? Open it on this phone to join your crew instead.</div>
       <form className="card form-card" onSubmit={create} noValidate>
         <div className="field">
+          <label htmlFor="dept">Department</label>
+          <select id="dept" className="input" value={dept} onChange={(e) => setDept(e.target.value)} disabled={!depts}>
+            <option value="">{depts ? "Pick your department" : "Loading..."}</option>
+            {depts?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </select>
+        </div>
+        <div className="field">
           <label htmlFor="st">Station</label>
           <select id="st" className="input" value={station} onChange={(e) => setStation(e.target.value)} disabled={!options}>
-            <option value="">{options ? "Pick your station" : "Loading..."}</option>
+            <option value="">{options ? "Pick your station" : dept ? "Loading..." : "Pick your department first"}</option>
             {options?.stations.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>

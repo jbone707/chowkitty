@@ -179,11 +179,18 @@ export async function createShift(doc: Shift): Promise<string> {
 }
 
 /** The stations and shifts a new kitty can be started for (James, 2026-12-13: a fixed list). */
-export async function startOptions(): Promise<{ stations: string[]; shifts: string[] }> {
-  const { data, error } = await need().rpc("start_options");
+export async function startOptions(department = "main"): Promise<{ stations: string[]; shifts: string[] }> {
+  const { data, error } = await need().rpc("start_options", { p_department: department });
   if (error) throw error;
   const row = (data as { stations: string[]; shifts: string[] }[] | null)?.[0];
   return { stations: row?.stations ?? [], shifts: row?.shifts ?? [] };
+}
+
+/** The departments to pick from at first sign-in (Santa Rosa Fire first, 2026-12-13). */
+export async function departmentOptions(): Promise<{ id: string; name: string }[]> {
+  const { data, error } = await need().rpc("department_options");
+  if (error) throw error;
+  return (data as { id: string; name: string }[] | null) ?? [];
 }
 
 /** Who on this shift has joined, by their person on the crew list. */
