@@ -36,7 +36,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const today = todayLocal();
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify(data));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch {
+      // Private browsing or a full disk: the app still works for this visit.
+    }
   }, [data]);
 
   const setData = useCallback((change: (d: AppData) => AppData) => setDataState((d) => change(d)), []);

@@ -50,7 +50,9 @@ export function Crew() {
       <div>
         <h1>{shift.name} Crew</h1>
         <p className="lede">
-          {shift.station} · Treasurer: {memberName(shift, shift.treasurerId)}. Each shift runs its own kitty with its own treasurer.
+          {shift.station} · Treasurer: {memberName(shift, shift.treasurerId)}
+          <br />
+          Each shift runs its own kitty with its own treasurer.
         </p>
       </div>
 

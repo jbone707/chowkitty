@@ -183,7 +183,7 @@ export function Kitty() {
             {out.map((e) => (
               <div className="row" key={e.id}>
                 <div><div style={{ fontWeight: 500 }}>{e.title}</div><div className="small">{formatDate(e.date, today)}</div></div>
-                <div className="num" style={{ fontWeight: 600, flexShrink: 0 }}>-{formatMoney(e.amount)}</div>
+                <div className="num" style={{ fontWeight: 600, flexShrink: 0 }}>−{formatMoney(e.amount)}</div>
               </div>
             ))}
           </div>

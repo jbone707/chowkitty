@@ -28,7 +28,7 @@ export function Home() {
   const [next, after1, after2] = shift.rotation;
   const nextMember = shift.members.find((m) => m.id === next);
 
-  const headline = mine > 0 ? "You're owed " + formatMoney(mine) : mine < 0 ? "You owe " + formatMoney(mine) : "You're Square";
+  const headline = mine > 0 ? "You're Owed " + formatMoney(mine) : mine < 0 ? "You Owe " + formatMoney(mine) : "You're Square";
 
   return (
     <div className="stack">

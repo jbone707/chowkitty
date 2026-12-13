@@ -55,8 +55,9 @@ export function demoData(today: CalendarDate): AppData {
   let rot: MemberId[] = ids.slice();
   let n = 0;
   for (let d = jan1; d <= today; d = addDays(d, 3)) {
-    const cook = rot[0];
-    rot = [...rot.slice(1), cook];
+    // Usually the rotation holds; sometimes someone trades a shift.
+    const cook = r() < 0.25 ? pick(r, ids) : rot[0];
+    rot = [...rot.filter((id) => id !== cook), cook];
     const eaters = ids.filter(() => r() > 0.12);
     if (eaters.length < 3) continue;
     const kittyCard = r() < 0.25;
