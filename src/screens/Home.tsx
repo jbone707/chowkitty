@@ -57,7 +57,7 @@ export function Home() {
 
       {mine < 0 && !shift.totalsConfirmed && (
         <div className="quiet-link" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", cursor: "default" }}>
-          <span>You owe {formatMoney(mine)}</span>
+          <span>You owe {formatMoney(mine)} so far</span>
           <span className="small">Waiting for {shift.treasurerId === me ? "you" : memberName(shift, shift.treasurerId).split(" ")[0]} to confirm totals</span>
         </div>
       )}
