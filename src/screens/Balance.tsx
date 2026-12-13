@@ -29,6 +29,7 @@ export function Balance() {
   }
 
   const confirmed = !!tour?.totalsConfirmed;
+  const stillOwed = tour ? [...shiftOwed(shift).values()].filter((v) => v > 0).reduce((a, v) => a + v, 0) : 0;
   const confirm = (v: boolean) => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, totalsConfirmed: v } }));
 
   return (
@@ -56,6 +57,12 @@ export function Balance() {
             <div className="eyebrow">This shift</div>
             <div className="big num" style={{ fontSize: 26 }}>{formatMoney(shiftSpent(shift))}</div>
             <div className="small">spent on food</div>
+          </div>
+        )}
+        {!monthly && tour && (
+          <div style={{ gridColumn: "1 / -1", borderTop: "1px solid var(--line-soft)", paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <div className="eyebrow">Still owed this shift</div>
+            <div className="big num" style={{ fontSize: 22, color: stillOwed ? "var(--red)" : "var(--green-ink)" }}>{formatMoney(stillOwed)}</div>
           </div>
         )}
       </section>
@@ -159,7 +166,6 @@ function ShiftRows() {
   const isBack = (id: MemberId) => backIds.has(id) || (owed.get(id) ?? 0) < 0 || paidBack(id);
   const ordered = stableOrder(shift.members, order).filter((m) => !isBack(m.id));
   const backList = stableOrder(shift.members, order).filter((m) => isBack(m.id));
-  const totalOwed = [...owed.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
   const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
   // Straight to the cook: crew pay whoever bought the food, person to person.
@@ -204,17 +210,14 @@ function ShiftRows() {
   };
 
   return (
-    <section aria-labelledby="owe-h" className="stack" style={{ gap: 8 }}>
+    <section aria-label="Who owes for this shift" className="stack" style={{ gap: 8 }}>
       {backList.length > 0 && (
         <>
           <h2 className="eyebrow" style={{ margin: 0 }}>Needs reimbursement</h2>
           <div className="list">{backList.map(row)}</div>
+          <div style={{ height: 8 }} />
         </>
       )}
-      <div className="section-head">
-        <h2 id="owe-h" className="eyebrow" style={{ margin: backList.length ? "10px 0 0" : 0 }}>Owed for this shift</h2>
-        <span className="small num" style={{ fontWeight: 700 }}>{formatMoney(totalOwed)} still owed</span>
-      </div>
       {direct && <div className="small" style={{ marginTop: -4 }}>Payments go straight to the cook. The kitty isn't touched.</div>}
       <div className="list">
         {ordered.map(row)}
