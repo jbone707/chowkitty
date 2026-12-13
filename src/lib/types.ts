@@ -123,6 +123,16 @@ export interface Charge {
   manual?: boolean;
 }
 
+/** The treasurer typed a different amount for what someone owes on a shift. */
+export interface Adjustment {
+  id: string;
+  tourId: string;
+  date: CalendarDate;
+  memberId: MemberId;
+  /** Added to what they owe (negative lowers it). */
+  amount: Cents;
+}
+
 /** Someone working overtime or a trade, maybe covering for a regular. */
 export interface Cover {
   id: MemberId;
@@ -150,6 +160,11 @@ export interface Tour {
   rotated?: MemberId[];
   days: TourDay[];
   meals: PlannedMeal[];
+  /**
+   * The treasurer checked this shift's totals on Balance. Until then nobody can pay what
+   * they owe (covers' same-day dues aren't held). Changing an amount clears it.
+   */
+  totalsConfirmed?: boolean;
 }
 
 /** A person-to-person payment made outside the app and marked paid here. */
@@ -220,11 +235,8 @@ export interface Shift {
   tour: Tour | null;
   /** Treasurer's choice: can regular crew see the kitty balance? */
   crewSeesKitty: boolean;
-  /**
-   * The treasurer has checked the totals. Until then nobody can pay what they owe
-   * (covers' same-day dues aren't held). Where the treasurer confirms is still to be designed.
-   */
-  totalsConfirmed?: boolean;
+  /** The treasurer changed what someone owes for a shift. The difference is owed to (or by) the kitty. */
+  adjustments?: Adjustment[];
   /** Finished shifts, oldest first, so the treasurer can look back at them on the calendar. */
   pastTours?: Tour[];
   /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */

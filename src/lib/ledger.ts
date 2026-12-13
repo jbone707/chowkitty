@@ -140,6 +140,11 @@ export function netBalances(shift: Shift): Map<MemberId, Cents> {
     else continue;
     add("kitty", c.amount);
   }
+  for (const a of shift.adjustments ?? []) {
+    if (!isCrew(a.memberId)) continue;
+    add(a.memberId, -a.amount);
+    add("kitty", a.amount);
+  }
   for (const s of shift.settlements) {
     if (!isCrew(s.from) && s.from !== "kitty") continue;
     add(s.from, s.amount);

@@ -70,11 +70,16 @@ Each shift at each station has its own kitty and one treasurer.
   shift's cook first ("Cooking"), then next up. The cook drops to the bottom only when every meal of
   the shift is logged or skipped (`settleRotation`, run on every save), not per meal.
 - **Me tab past meals are the shift cook's** (2026-12-13, James): "Past meals by [cook]".
-- **No paying until the treasurer confirms totals** (2026-12-13, James). `totalsConfirmed` on the
-  shift gates "You owe" and Mark paid for crew. Covers' same-day dues are not held. Where and how the
-  treasurer confirms is being designed next (new tab); not built yet.
-- **Me tab first, same for everyone** (2026-12-13, James). Tabs: Me, Run Shift (treasurer only),
-  Settle Up, More. `#` is Me for everyone; Run Shift is `#run`. "Waiting for [that shift's
+- **No paying until the treasurer confirms totals** (2026-12-13, James). `tour.totalsConfirmed`
+  gates "You owe" and Mark paid for crew ("so far" until then). Covers' same-day dues are not held.
+  The treasurer confirms on Balance; changing an amount clears it.
+- **Balance tab (treasurer)** (2026-12-13, James). Tabs for treasurers: Me, Run Shift, Balance,
+  More (Settle Up is a link from Balance; crew keep Settle Up). Top: kitty overall plus this shift.
+  Pay-per-shift: every crew name with what they owe for this shift (logged meals plus receipts on
+  open meals, split by plates); tap to change, saved as an `Adjustment` against the kitty.
+  Kitty-pays shifts (monthly): owed for the month vs the kitty, then each person's dues, and
+  overtime/trades at the cover rate. Logic in `src/lib/balance.ts`.
+- **Me tab first, same for everyone** (2026-12-13, James). Crew tabs: Me, Settle Up, More. `#` is Me for everyone; Run Shift is `#run`. "Waiting for [that shift's
   treasurer's first name] to confirm totals", from `treasurerId`, never hard-coded.
 - **Shift calendar** (2026-12-13, James). Run Shift > Calendar: change this shift's dates (its
   meals and charges move with it) and look back at past shifts (`pastTours`, saved by "Start the

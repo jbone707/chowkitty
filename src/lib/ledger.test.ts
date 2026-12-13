@@ -4,6 +4,7 @@ import { addMeal, addReceiptTo, canRemoveMeal, resplitReceipts, splitByWeight, c
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { checkShifts, moveShiftDates } from "./history";
+import { setOwed, shiftOwed } from "./balance";
 import { cookCounts, yearWrapUp } from "./wrapup";
 import { activeCoTreasurers, canRunBooks, isMainTreasurer } from "./roles";
 import type { Meal, Shift } from "./types";
@@ -437,5 +438,19 @@ describe("receipts for several meals", () => {
     const s = addReceiptTo({ ...base, tour: t }, [t.meals[1].id], { id: "r", by: "a", amount: 4200, receipt: null });
     expect(s.tour!.meals.map((m) => m.receipts.length)).toEqual([0, 1]);
     expect(s.tour!.meals[1].receipts[0]).toEqual({ id: "r", by: "a", amount: 4200, receipt: null });
+  });
+});
+
+describe("balance tab", () => {
+  it("what each person owes for this shift, including receipts not closed out, and the treasurer's change", () => {
+    const base = shift([], { plan: [["dinner"]] });
+    const t = startTour(base, "2026-12-12", "t");
+    let s = addReceiptTo({ ...base, tour: t }, [t.meals[0].id], { id: "r", by: "a", amount: 3000, receipt: null });
+    expect([...shiftOwed(s)]).toEqual([["a", -2000], ["b", 1000], ["c", 1000]]);
+    s = setOwed(s, "b", 500, "adj", "2026-12-12");
+    expect(shiftOwed(s).get("b")).toBe(500);
+    expect(s.tour!.totalsConfirmed).toBe(false);
+    // The 5.00 taken off b is covered by the kitty in the running balances.
+    expect(netBalances({ ...s, adjustments: s.adjustments }).get("kitty")).toBe(-500);
   });
 });

@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { HomeIcon, MeIcon, MoreIcon, SettleIcon } from "./components/icons";
+import { HomeIcon, KittyIcon, MeIcon, MoreIcon, SettleIcon } from "./components/icons";
 import { go, href, parseRoute, useRoute, type Route } from "./lib/route";
 import { useStore } from "./lib/store";
 import { EdgeSwipe } from "./components/EdgeSwipe";
 import { Home } from "./screens/Home";
 import { WhoEating } from "./screens/WhoEating";
+import { Balance } from "./screens/Balance";
 import { PastShift, ShiftCalendar } from "./screens/ShiftCalendar";
 import { ControlPanel } from "./screens/ControlPanel";
 import { AddReceipt } from "./screens/AddReceipt";
@@ -23,6 +24,8 @@ const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Rout
   // Me is first and the same for everyone. Run Shift is the treasurer's control panel.
   { route: "home", label: "Me", icon: MeIcon, also: ["me", "receipt"] },
   { route: "run", label: "Run Shift", icon: HomeIcon, also: ["here", "cook", "meals", "close", "eat", "calendar", "past"] },
+  // The treasurer's Balance replaces Settle Up in their tabs; Settle Up is a link from it.
+  { route: "balance", label: "Balance", icon: KittyIcon, also: ["settle"] },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
   { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up"] },
 ];
@@ -61,7 +64,7 @@ export function App() {
         </a>
         <div className="pill">{shift.station} · {shift.name}</div>
       </header>
-      <EdgeSwipe enabled={!["home", "run", "settle", "more"].includes(route)} />
+      <EdgeSwipe enabled={!["home", "run", "balance", "more"].includes(route) && !(route === "settle" && !isTreasurer)} />
       <main>
         {toast && (route === "home" || route === "me" || route === "run") && <div role="status" className="toast" style={{ marginBottom: 14 }}>{toast}</div>}
         {(route === "home" || route === "me") && <Home />}
@@ -77,12 +80,13 @@ export function App() {
         {route === "settings" && <Settings />}
         {route === "receipt" && <AddReceipt onSaved={setToast} />}
         {route === "settle" && <SettleUp />}
+        {route === "balance" && <Balance />}
         {route === "kitty" && <Kitty />}
         {route === "crew" && <Crew />}
         {route === "wrap-up" && <WrapUp />}
       </main>
       <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${isTreasurer ? 4 : 3}, minmax(0, 1fr))` }}>
-        {TABS.filter((t) => t.route !== "run" || isTreasurer).map((t) => {
+        {TABS.filter((t) => (t.route === "run" || t.route === "balance" ? isTreasurer : t.route === "settle" ? !isTreasurer : true)).map((t) => {
           const label = t.label;
           const on = route === t.route || (t.also ?? []).includes(route);
           return (

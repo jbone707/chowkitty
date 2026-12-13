@@ -23,7 +23,7 @@ export function SettleUp() {
     updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("settle"), date: today, ...t, ...(mealId ? { mealId } : {}) }] }));
   const who = (id: string, verb: string) => (id === data.meId ? <><strong>You</strong> {verb} </> : <><strong>{id === "kitty" ? "The kitty" : memberName(shift, id)}</strong> {verb}s </>);
   // Crew can't pay what they owe until the treasurer confirms the totals. Covers' same-day dues aren't held.
-  const held = !shift.totalsConfirmed && !isTreasurer;
+  const held = !shift.tour?.totalsConfirmed && !isTreasurer;
   const row = (t: Transfer, mealId?: string, note?: string, canPay = true) => (
     <div className="card" key={t.from + t.to + (mealId ?? "")} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px" }}>
       <div style={{ fontSize: 15, lineHeight: 1.35 }}>

@@ -66,6 +66,7 @@ export function checkShifts(shift: Shift, records: ShiftRecord[] = shiftHistory(
     const net = new Map<MemberId, Cents>();
     for (const m of r.meals) for (const [id, v] of mealNet(m, isCrew)) if (id !== "kitty") net.set(id, (net.get(id) ?? 0) + v);
     if (r.tour) for (const c of shift.charges) if (c.tourId === r.tour.id && isCrew(c.memberId)) net.set(c.memberId, (net.get(c.memberId) ?? 0) - c.amount);
+    if (r.tour) for (const a of shift.adjustments ?? []) if (a.tourId === r.tour.id && isCrew(a.memberId)) net.set(a.memberId, (net.get(a.memberId) ?? 0) - a.amount);
     owedIn.set(r.id, net);
   }
   const owing = new Map<string, { id: MemberId; amount: Cents }[]>();
