@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { centsToInput, formatDate, formatLongDate, formatMoney, mealKindLabel, parseMoney, plural } from "../lib/format";
-import { guestDues, netBalances } from "../lib/ledger";
+import { guestDues, netBalances, suggestTransfers } from "../lib/ledger";
 import { More } from "../components/More";
 import { newId } from "../lib/ids";
 import { currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook, startTour } from "../lib/tour";
@@ -17,6 +17,11 @@ export function Home() {
   const tour = shift.tour;
   const me = data.meId;
   const mine = netBalances(shift).get(me) ?? 0;
+  // Who to pay: the treasurer (for the kitty), or straight to whoever bought the food.
+  const treasurerFirst = shift.treasurerId === me ? "the kitty" : memberName(shift, shift.treasurerId).split(" ")[0];
+  const payWho = shift.payThrough === "shopper"
+    ? `Pay ${suggestTransfers(netBalances(shift)).filter((t) => t.from === me).map((t) => `${memberName(shift, t.to).split(" ")[0]} ${formatMoney(t.amount)}`).join(", ") || "the cook"}`
+    : `Pay ${treasurerFirst === "the kitty" ? "the kitty" : `${treasurerFirst} for the kitty`}`;
 
   if (!tour) {
     return (
@@ -64,7 +69,7 @@ export function Home() {
       {((mine !== 0 && (mine > 0 || shift.tour?.totalsConfirmed)) || myDues.length > 0) && (
         <a className="quiet-link" href={href("settle")} style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
           <span>
-            {mine < 0 && shift.tour?.totalsConfirmed ? `You owe ${formatMoney(mine)}` : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
+            {mine < 0 && shift.tour?.totalsConfirmed ? `You owe ${formatMoney(mine)}. ${payWho}` : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
             {(mine > 0 || (mine < 0 && shift.tour?.totalsConfirmed)) && myDues.length > 0 ? " · " : ""}
             {myDues.length > 0 && `${plural(myDues.length, "cover")} owe you today`}
           </span>

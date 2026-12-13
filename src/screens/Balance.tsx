@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { centsToInput, formatMoney, formatMonth, monthOf, parseMoney } from "../lib/format";
-import { duesPaid, guestDues, kittySummary } from "../lib/ledger";
+import { duesPaid, guestDues, kittySummary, suggestTransfers } from "../lib/ledger";
 import { setOwed, shiftOwed, shiftSpent } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { go, usePageTitle } from "../lib/route";
@@ -84,8 +84,8 @@ export function Balance() {
  * One person's line: the amount (tap to type a new one) and a button to mark it paid.
  * A paid line says so; tapping Undo takes the payment back off.
  */
-function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUndo }: {
-  name: string; amount: Cents; owedBack?: boolean; paid: boolean; paidAmount?: Cents;
+function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUndo, noButton, note }: {
+  name: string; amount: Cents; owedBack?: boolean; paid: boolean; paidAmount?: Cents; noButton?: boolean; note?: string;
   onSave?: (v: Cents) => void; onPaid: () => void; onUndo: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -102,7 +102,7 @@ function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUn
   }
   return (
     <div className="row" style={{ padding: "6px 8px 6px 14px", minHeight: 56, flexWrap: "wrap" }}>
-      <div style={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{name}</div>
+      <div style={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{name}{note && <div className="small" style={{ fontWeight: 400 }}>{note}</div>}</div>
       {paid ? (
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="num" style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ {owedBack ? "Paid back" : "Paid"}{paidAmount ? ` ${formatMoney(paidAmount)}` : ""}</span>
@@ -122,7 +122,7 @@ function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUn
             style={{ color: amount === 0 ? "var(--muted)" : owedBack ? "var(--green-ink)" : "var(--red)", fontWeight: 700, minHeight: 44 }}>
             {amount === 0 ? "even" : `${owedBack ? "is owed " : ""}${formatMoney(amount)}`}
           </button>
-          {amount > 0 && <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} onClick={onPaid}>{owedBack ? "Paid back" : "Mark paid"}</button>}
+          {amount > 0 && !noButton && <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} onClick={onPaid}>{owedBack ? "Paid back" : "Mark paid"}</button>}
         </div>
       )}
       {err && <div className="error" role="alert" style={{ width: "100%" }}>{err}</div>}
@@ -139,6 +139,9 @@ function ShiftList() {
   const totalOwed = [...owed.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
   const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
+  // Straight to the cook: crew pay whoever bought the food, person to person.
+  const direct = shift.payThrough === "shopper";
+  const directPays = direct ? suggestTransfers(new Map([...owed].map(([id, v]) => [id, -v]))) : [];
   const coversPaid = shift.settlements.filter((x) => x.mealId && x.date >= tour.start && !shift.members.some((m) => m.id === x.from));
 
   // Crew pay the kitty; the kitty pays shoppers back. The treasurer holds the money in between.
@@ -159,9 +162,22 @@ function ShiftList() {
         <h2 id="owe-h" className="eyebrow" style={{ margin: 0 }}>Owed for this shift</h2>
         <span className="small num" style={{ fontWeight: 700 }}>{formatMoney(totalOwed)} still owed</span>
       </div>
+      {direct && <div className="small" style={{ marginTop: -4 }}>Payments go straight to the cook. The kitty isn't touched.</div>}
       <div className="list">
         {shift.members.map((m) => {
           const v = owed.get(m.id) ?? 0;
+          if (direct && v > 0) {
+            const to = directPays.filter((t) => t.from === m.id);
+            return to.map((t) => (
+              <PayRow key={m.id + t.to} name={`${m.name} pays ${memberName(shift, t.to).split(" ")[0]}`} amount={t.amount} paid={false}
+                onSave={(n) => updateShift((s) => setOwed(s, m.id, n, newId("adjust"), today))}
+                onPaid={() => updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from: m.id, to: t.to, amount: t.amount, tourId: tour.id }] }))}
+                onUndo={() => undo(m.id)} />
+            ));
+          }
+          if (direct && v < 0) {
+            return <PayRow key={m.id} name={m.name} amount={-v} owedBack paid={false} onPaid={() => undefined} onUndo={() => undefined} noButton note="gets it from the crew" />;
+          }
           const p = pays(m.id);
           const paid = v === 0 && p.length > 0;
           return (

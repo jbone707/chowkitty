@@ -17,7 +17,11 @@ export function SettleUp() {
   const perMeal = byMeal
     ? shift.meals.slice(0, 30).map((m) => ({ meal: m, ts: mealTransfers(shift, m).filter(mine) })).filter((x) => x.ts.length)
     : [];
-  const transfers = byMeal ? [] : suggestTransfers(net).filter(mine);
+  // Through the kitty: crew pay the kitty and the kitty pays shoppers back. Otherwise person to person.
+  const viaKitty = (shift.payThrough ?? "kitty") === "kitty" && shift.settleMode !== "kitty";
+  const transfers = byMeal ? [] : viaKitty
+    ? [...net].filter(([id, v]) => id !== "kitty" && v !== 0).map(([id, v]): Transfer => (v < 0 ? { from: id, to: "kitty", amount: -v } : { from: "kitty", to: id, amount: v })).filter(mine)
+    : suggestTransfers(net).filter(mine);
   const recent = shift.settlements.slice(-5).reverse();
   const markPaid = (t: Transfer, mealId?: string) =>
     updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("settle"), date: today, ...t, ...(mealId ? { mealId } : {}) }] }));
@@ -28,7 +32,7 @@ export function SettleUp() {
     <div className="card" key={t.from + t.to + (mealId ?? "")} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px" }}>
       <div style={{ fontSize: 15, lineHeight: 1.35 }}>
         {who(t.from, "pay")}
-        <strong>{t.to === data.meId ? "you" : memberName(shift, t.to)}</strong>
+        <strong>{t.to === data.meId ? "you" : t.to === "kitty" ? `the kitty (${memberName(shift, shift.treasurerId).split(" ")[0]})` : memberName(shift, t.to)}</strong>
         <div className="num owes" style={{ fontSize: 18, fontWeight: 700 }}>{formatMoney(t.amount)}</div>
         {note && <div className="small">{note}</div>}
       </div>

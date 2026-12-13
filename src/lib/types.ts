@@ -239,6 +239,8 @@ export interface Shift {
   crewSeesKitty: boolean;
   /** The treasurer changed what someone owes for a shift. The difference is owed to (or by) the kitty. */
   adjustments?: Adjustment[];
+  /** Where crew payments go: into the kitty (it pays shoppers back) or straight to the shopper. Default kitty. */
+  payThrough?: "kitty" | "shopper";
   /** Monthly dues or cover amounts the treasurer typed for one person, keyed "month|id" or "tourId|id". */
   amountOverrides?: Record<string, Cents>;
   /** Finished shifts, oldest first, so the treasurer can look back at them on the calendar. */

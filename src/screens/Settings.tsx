@@ -94,6 +94,15 @@ export function Settings() {
             <button type="button" aria-pressed={shift.tabEvery === "month"} onClick={() => set({ tabEvery: "month" })}>End of the month</button>
           </div>
         )}
+        {shift.settleMode !== "kitty" && (
+          <div>
+            <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Where payments go</div>
+            <div className="seg">
+              <button type="button" aria-pressed={(shift.payThrough ?? "kitty") === "kitty"} onClick={() => set({ payThrough: "kitty" })}>Through the kitty</button>
+              <button type="button" aria-pressed={shift.payThrough === "shopper"} onClick={() => set({ payThrough: "shopper" })}>Straight to the cook</button>
+            </div>
+          </div>
+        )}
         <div className="small">People not on the crew always pay their share the same day, straight to whoever bought the food.</div>
         {shift.settleMode !== "kitty" && (
           <div>
