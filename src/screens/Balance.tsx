@@ -166,6 +166,10 @@ function ShiftRows() {
   const isBack = (id: MemberId) => backIds.has(id) || (owed.get(id) ?? 0) < 0 || paidBack(id);
   const ordered = stableOrder(shift.members, order).filter((m) => !isBack(m.id));
   const backList = stableOrder(shift.members, order).filter((m) => isBack(m.id));
+  // Grouped when the screen opens: someone marked paid stays put (shown paid) until next time.
+  const [owingIds] = useState(() => new Set(shift.members.filter((m) => (owed.get(m.id) ?? 0) > 0).map((m) => m.id)));
+  const owingList = ordered.filter((m) => owingIds.has(m.id) || (owed.get(m.id) ?? 0) > 0);
+  const settledList = ordered.filter((m) => !owingList.includes(m));
   const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
   // Straight to the cook: crew pay whoever bought the food, person to person.
@@ -215,13 +219,22 @@ function ShiftRows() {
         <>
           <h2 className="eyebrow" style={{ margin: 0 }}>Needs reimbursement</h2>
           <div className="list">{backList.map(row)}</div>
-          <div style={{ height: 8 }} />
+          <div style={{ height: 4 }} />
         </>
       )}
       {direct && <div className="small" style={{ marginTop: -4 }}>Payments go straight to the cook. The kitty isn't touched.</div>}
-      <div className="list">
-        {ordered.map(row)}
-      </div>
+      {owingList.length > 0 && (
+        <>
+          <h2 className="eyebrow" style={{ margin: 0 }}>Still owes</h2>
+          <div className="list">{owingList.map(row)}</div>
+        </>
+      )}
+      {settledList.length > 0 && (
+        <>
+          <h2 className="eyebrow" style={{ margin: owingList.length ? "10px 0 0" : 0 }}>Paid</h2>
+          <div className="list">{settledList.map(row)}</div>
+        </>
+      )}
       <div className="small">Tap an amount to change it.</div>
       {(covers.length > 0 || coversPaid.length > 0) && (
         <>
