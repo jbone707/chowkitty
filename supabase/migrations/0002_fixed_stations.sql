@@ -23,6 +23,21 @@ values ('main', 'Department', 11, array['A', 'B', 'C']);
 
 alter table public.shifts add column department_id text not null default 'main' references public.departments (id);
 
+-- Shifts started before this list, when station and shift were typed (James typed "5" and "A"
+-- on 2026-12-13), are converted to the list's names: the station's number, the shift's first
+-- letter. The version goes up so open phones reload. Anything that still isn't on the list
+-- stops the file at the checks below, and nothing in it is kept.
+update public.shifts
+set station = 'Station ' || ltrim((regexp_match(station, '[0-9]+'))[1], '0')
+where station !~ '^Station [1-9][0-9]*$' and station ~ '[1-9]';
+update public.shifts
+set name = upper(left(trim(regexp_replace(name, 'shift', '', 'i')), 1)) || ' Shift'
+where name !~ '^[A-Z] Shift$' and trim(regexp_replace(name, 'shift', '', 'i')) ~ '^[A-Za-z]$';
+update public.shifts
+set doc = jsonb_set(jsonb_set(doc, '{station}', to_jsonb(station)), '{name}', to_jsonb(name)),
+    version = version + 1
+where doc ->> 'station' is distinct from station or doc ->> 'name' is distinct from name;
+
 -- Stops here if a shift was already started with a typed name that isn't on the list.
 alter table public.shifts add constraint shifts_station_on_list
   check (station ~ '^Station [1-9][0-9]*$');
@@ -211,4 +226,4 @@ end
 $$;
 
 -- ledger: everything above this line is hashed (scripts/migration-hash.mjs)
-insert into public.migration_ledger (name, sha256) values ('0002_fixed_stations', '4a0a9f5bd21a763d6f3bd3c151d5efbc5ada2730af422d7b59e52c5e3308a39d');
+insert into public.migration_ledger (name, sha256) values ('0002_fixed_stations', 'fa32d2eab796441332827be9295197d5f8d8acd363a6d9d960516e68010c0122');
