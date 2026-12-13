@@ -179,6 +179,56 @@ function FoodArt({ kind }: { kind: Food }) {
   }
 }
 
+// ---------------------------------------------------------------- where the next snack goes
+
+export const REACH = 50; // the cat's feet to its mouth
+export const EDGE = 40; // the cat's feet never go closer to the side than this
+const PILE_GAP = 45; // food stays this far from any money, landed or fading
+const CAT_GAP = 70; // and this far from where the cat stands
+
+/**
+ * Where to drop the next piece of food, and the spot the cat walks to before eating it.
+ * The spot is always on screen, the food is clear of the cat and of every coin and bill,
+ * and the walk is at least a few steps, so the cat never has to turn on the spot.
+ */
+export function pickSpot(catX: number, money: number[], rnd: () => number): { foodX: number; goalX: number } {
+  for (let i = 0; i < 40; i++) {
+    const foodX = 24 + rnd() * (W - 48);
+    if (Math.abs(foodX - catX) < CAT_GAP) continue;
+    if (money.some((m) => Math.abs(m - foodX) < PILE_GAP)) continue;
+    // Eat from the side facing the cat when that spot is on screen, so it walks straight in.
+    const near = foodX > catX ? foodX - REACH : foodX + REACH;
+    const far = foodX > catX ? foodX + REACH : foodX - REACH;
+    const goalX = near >= EDGE && near <= W - EDGE ? near : far;
+    if (goalX < EDGE || goalX > W - EDGE) continue;
+    const walk = Math.abs(goalX - catX);
+    if (walk < 40) continue;
+    return { foodX, goalX };
+  }
+  // Nothing random fit: try every spot across the stage, farthest from the cat first.
+  const spots: { foodX: number; goalX: number; walk: number }[] = [];
+  for (let foodX = 24; foodX <= W - 24; foodX += 4) {
+    // Closer to the cat is fine here; on the money never is.
+    if (Math.abs(foodX - catX) < 30 || money.some((m) => Math.abs(m - foodX) < PILE_GAP)) continue;
+    for (const goalX of [foodX - REACH, foodX + REACH]) {
+      if (goalX >= EDGE && goalX <= W - EDGE && Math.abs(goalX - catX) > 20) spots.push({ foodX, goalX, walk: Math.abs(goalX - catX) });
+    }
+  }
+  spots.sort((a, b) => b.walk - a.walk);
+  if (spots.length) return { foodX: spots[0].foodX, goalX: spots[0].goalX };
+  // Money everywhere (only one pile exists at a time, so this shouldn't happen): the spot
+  // farthest from any money.
+  let pick = { foodX: catX < W / 2 ? W - 70 : 70, goalX: 0, room: -1 };
+  for (let foodX = 24; foodX <= W - 24; foodX += 4) {
+    const room = Math.min(...money.map((m) => Math.abs(m - foodX)), W);
+    for (const goalX of [foodX - REACH, foodX + REACH]) {
+      if (goalX >= EDGE && goalX <= W - EDGE && Math.abs(goalX - catX) > 20 && room > pick.room) pick = { foodX, goalX, room };
+    }
+  }
+  if (pick.room < 0) pick.goalX = Math.min(W - EDGE, Math.max(EDGE, pick.foodX > catX ? pick.foodX - REACH : pick.foodX + REACH));
+  return { foodX: pick.foodX, goalX: pick.goalX };
+}
+
 // ---------------------------------------------------------------- the loop
 
 function run(root: SVGSVGElement): () => void {
@@ -206,6 +256,11 @@ function run(root: SVGSVGElement): () => void {
   let bites = 0;
   let nextPuke = 3;
   let foodX = 0;
+  let goalX = 0;
+  // Turning around: about a third of a second, squeezing through a thin middle pose with a hop.
+  const TURN_MS = 340;
+  let turnAt = -1;
+  let turnTo = 1;
   let foodShown = -1;
   let coins: Coin[] = [];
   let pileFadeAt = Infinity;
@@ -213,15 +268,11 @@ function run(root: SVGSVGElement): () => void {
   let last = 0;
   let frame = 0;
 
-  const REACH = 50; // feet to mouth
 
   function placeFood() {
-    let fx = 0;
-    for (let i = 0; i < 10; i++) {
-      fx = rand(28, W - 28);
-      if (Math.abs(fx - x) > 90) break;
-    }
-    foodX = fx;
+    const spot = pickSpot(x, coins.map((c) => c.x), Math.random);
+    foodX = spot.foodX;
+    goalX = spot.goalX;
     foodShown = Math.floor(Math.random() * foodArt.length);
     foodArt.forEach((el, i) => (el.style.display = i === foodShown ? "" : "none"));
     foodG.setAttribute("transform", `translate(${foodX} ${GROUND}) scale(${FOOD_SIZE})`);
@@ -295,21 +346,26 @@ function run(root: SVGSVGElement): () => void {
     let headY = 0;
 
     if (mode === "walk") {
-      const target = foodX - dir * REACH;
-      const want = Math.sign(foodX - x) || 1;
-      if (want !== dir && Math.abs(foodX - x) > REACH) dir = want;
-      const goal = foodX - dir * REACH;
-      const dist = goal - x;
-      const speed = 52;
-      if (Math.abs(dist) < 1.5 || Math.sign(dist) !== dir) {
-        x = Math.abs(dist) < 1.5 ? goal : x;
-        if (Math.abs(foodX - x - dir * REACH) < 3) setMode("eat", t);
-        else dir = -dir;
-      } else {
-        x += dir * Math.min(Math.abs(dist), speed * dt);
+      // Walk to the spot picked with the food, then face the food and eat. Facing only changes
+      // through a turn (below), and a turn can't start while one is under way.
+      const dist = goalX - x;
+      const arrived = Math.abs(dist) <= 1;
+      const want = arrived ? (foodX >= x ? 1 : -1) : dist > 0 ? 1 : -1;
+      if (turnAt < 0 && want !== dir) {
+        turnAt = t;
+        turnTo = want;
       }
-      void target;
-      walkPhase += dt * 9;
+      if (turnAt >= 0) {
+        // Standing still while it turns around.
+      } else if (arrived) {
+        x = goalX;
+        setMode("eat", t);
+      } else {
+        // Eases into its spot instead of stopping dead.
+        const speed = 52 * Math.min(1, 0.3 + Math.abs(dist) / 24);
+        x += dir * Math.min(Math.abs(dist), speed * dt);
+        walkPhase += dt * 9 * Math.min(1, speed / 40);
+      }
     } else if (mode === "eat") {
       headTilt = 28 + Math.sin(inMode * 22) * 5;
       headY = 14;
@@ -325,6 +381,11 @@ function run(root: SVGSVGElement): () => void {
         if (bites >= nextPuke) {
           bites = 0;
           nextPuke = 2 + Math.floor(Math.random() * 3);
+          // Only one pile at a time: anything left of the last one goes now.
+          coins.forEach((c) => c.el.remove());
+          coins = [];
+          pileFadeAt = Infinity;
+          pileG.setAttribute("opacity", "1");
           setMode("heave", t);
         } else {
           placeFood();
@@ -363,10 +424,25 @@ function run(root: SVGSVGElement): () => void {
       }
     }
 
-    const walking = mode === "walk";
+    let facing: number = dir;
+    let hop = 0;
+    if (turnAt >= 0) {
+      const p = Math.min(1, (t - turnAt) / TURN_MS);
+      const eased = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
+      facing = dir * Math.cos(Math.PI * eased);
+      // Never fully flat in the middle, so it reads as a cat turning, not vanishing.
+      facing = Math.sign(facing || -dir) * Math.max(0.18, Math.abs(facing));
+      hop = -5 * Math.sin(Math.PI * p);
+      if (p >= 1) {
+        dir = turnTo;
+        facing = dir;
+        turnAt = -1;
+      }
+    }
+    const walking = mode === "walk" && turnAt < 0 && Math.abs(goalX - x) > 1;
     const bob = walking ? Math.abs(Math.sin(walkPhase)) * -2 : 0;
-    cat.setAttribute("transform", `translate(${x.toFixed(1)} ${GROUND + bob})`);
-    flip.setAttribute("transform", `scale(${dir} 1)`);
+    cat.setAttribute("transform", `translate(${x.toFixed(1)} ${(GROUND + bob + hop).toFixed(1)})`);
+    flip.setAttribute("transform", `scale(${facing.toFixed(3)} 1)`);
     squash.setAttribute("transform", `scale(${sx.toFixed(3)} ${sy.toFixed(3)})`);
     legs.forEach((leg, i) => {
       const base = leg.getAttribute("transform")!.replace(/ rotate\([^)]*\)/, "");
