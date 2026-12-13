@@ -177,6 +177,8 @@ export interface Settlement {
   amount: Cents;
   /** Set when paying the cook back for one meal. */
   mealId?: string;
+  /** Marked paid on the Balance tab for this shift. */
+  tourId?: string;
 }
 
 /** Money a member put into the kitty: monthly dues or a chip-in. */
@@ -237,6 +239,8 @@ export interface Shift {
   crewSeesKitty: boolean;
   /** The treasurer changed what someone owes for a shift. The difference is owed to (or by) the kitty. */
   adjustments?: Adjustment[];
+  /** Monthly dues or cover amounts the treasurer typed for one person, keyed "month|id" or "tourId|id". */
+  amountOverrides?: Record<string, Cents>;
   /** Finished shifts, oldest first, so the treasurer can look back at them on the calendar. */
   pastTours?: Tour[];
   /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */

@@ -6,7 +6,7 @@ import { newId } from "../lib/ids";
 import { go, usePageTitle } from "../lib/route";
 import { CalendarIcon } from "../components/icons";
 import { memberName, useStore } from "../lib/store";
-import type { MemberId } from "../lib/types";
+import type { Cents, MemberId } from "../lib/types";
 
 // The treasurer's Balance tab. Up top: the kitty (overall) and this shift. Below, either
 // what each person owes for the shift, or (kitty-pays shifts) the month: dues owed vs
@@ -76,76 +76,115 @@ export function Balance() {
         )
       )}
 
-      <button type="button" className="quiet-link" onClick={() => go("settle")}
-        style={{ width: "100%", border: "none", borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", background: "none", font: "inherit", color: "inherit", cursor: "pointer" }}>
-        <span>Record a payment</span>
-        <span className="link-btn" style={{ padding: 0, minHeight: 0 }}>Settle Up</span>
-      </button>
     </div>
   );
 }
 
-/** Pay-per-shift: every crew member and what they owe for this shift. Tap to change. */
-function ShiftList() {
-  const { shift, today, updateShift } = useStore();
-  const [editing, setEditing] = useState<MemberId | null>(null);
+/**
+ * One person's line: the amount (tap to type a new one) and a button to mark it paid.
+ * A paid line says so; tapping Undo takes the payment back off.
+ */
+function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUndo }: {
+  name: string; amount: Cents; owedBack?: boolean; paid: boolean; paidAmount?: Cents;
+  onSave?: (v: Cents) => void; onPaid: () => void; onUndo: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
+  const id = "amt-" + name.replace(/\W/g, "");
+  function save(e: FormEvent) {
+    e.preventDefault();
+    const v = parseMoney(text);
+    if (v === null) return setErr("Type an amount, like 12.50.");
+    onSave?.(v);
+    setEditing(false);
+    setErr("");
+  }
+  return (
+    <div className="row" style={{ padding: "6px 8px 6px 14px", minHeight: 56, flexWrap: "wrap" }}>
+      <div style={{ fontWeight: 600, flex: 1, minWidth: 0 }}>{name}</div>
+      {paid ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span className="num" style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ {owedBack ? "Paid back" : "Paid"}{paidAmount ? ` ${formatMoney(paidAmount)}` : ""}</span>
+          <button type="button" className="link-btn muted" style={{ minHeight: 44, fontSize: 13 }} onClick={onUndo} aria-label={`Undo ${name}'s payment`}>Undo</button>
+        </div>
+      ) : editing ? (
+        <form onSubmit={save} style={{ display: "flex", gap: 6 }}>
+          <label htmlFor={id} className="sr-only">Amount for {name}</label>
+          <input id={id} className="input num" style={{ width: 96 }} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+          <button className="btn" type="submit">Save</button>
+        </form>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button type="button" className="link-btn num" disabled={!onSave}
+            aria-label={`${name} ${owedBack ? "is owed" : "owes"} ${formatMoney(amount)}${onSave ? ". Change" : ""}`}
+            onClick={() => { setEditing(true); setText(centsToInput(amount)); setErr(""); }}
+            style={{ color: amount === 0 ? "var(--muted)" : owedBack ? "var(--green-ink)" : "var(--red)", fontWeight: 700, minHeight: 44 }}>
+            {amount === 0 ? "even" : `${owedBack ? "is owed " : ""}${formatMoney(amount)}`}
+          </button>
+          {amount > 0 && <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} onClick={onPaid}>{owedBack ? "Paid back" : "Mark paid"}</button>}
+        </div>
+      )}
+      {err && <div className="error" role="alert" style={{ width: "100%" }}>{err}</div>}
+    </div>
+  );
+}
+
+/** Current shift: every crew member and what they owe for this shift, edit and mark paid in place. */
+function ShiftList() {
+  const { shift, today, updateShift } = useStore();
   const tour = shift.tour;
   if (!tour) return <div className="card" style={{ padding: 16 }}>Start the shift on Run Shift to see what people owe.</div>;
   const owed = shiftOwed(shift);
   const totalOwed = [...owed.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
+  const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
+  const coversPaid = shift.settlements.filter((x) => x.mealId && x.date >= tour.start && !shift.members.some((m) => m.id === x.from));
 
-  function save(e: FormEvent, id: MemberId) {
-    e.preventDefault();
-    const v = parseMoney(text);
-    if (v === null) return setErr("Type an amount, like 12.50.");
-    updateShift((s) => setOwed(s, id, v, newId("adjust"), today));
-    setEditing(null);
-    setErr("");
-  }
+  // Crew pay the kitty; the kitty pays shoppers back. The treasurer holds the money in between.
+  const markPaid = (id: MemberId, v: Cents) => updateShift((s) => ({
+    ...s,
+    settlements: [...s.settlements, v > 0
+      ? { id: newId("pay"), date: today, from: id, to: "kitty", amount: v, tourId: tour.id }
+      : { id: newId("pay"), date: today, from: "kitty", to: id, amount: -v, tourId: tour.id }],
+  }));
+  const undo = (id: MemberId) => updateShift((s) => {
+    const last = [...s.settlements].reverse().find((x) => x.tourId === tour.id && (x.from === id || x.to === id));
+    return last ? { ...s, settlements: s.settlements.filter((x) => x !== last) } : s;
+  });
 
   return (
     <section aria-labelledby="owe-h" className="stack" style={{ gap: 8 }}>
       <div className="section-head">
         <h2 id="owe-h" className="eyebrow" style={{ margin: 0 }}>Owed for this shift</h2>
-        <span className="small num" style={{ fontWeight: 700 }}>{formatMoney(totalOwed)} total</span>
+        <span className="small num" style={{ fontWeight: 700 }}>{formatMoney(totalOwed)} still owed</span>
       </div>
       <div className="list">
         {shift.members.map((m) => {
           const v = owed.get(m.id) ?? 0;
+          const p = pays(m.id);
+          const paid = v === 0 && p.length > 0;
           return (
-            <div className="row" key={m.id} style={{ padding: "6px 8px 6px 14px", minHeight: 52 }}>
-              <div style={{ fontWeight: 600 }}>{m.name}</div>
-              {editing === m.id ? (
-                <form onSubmit={(e) => save(e, m.id)} style={{ display: "flex", gap: 6 }}>
-                  <label htmlFor={"owe-" + m.id} className="sr-only">What {m.name} owes for this shift</label>
-                  <input id={"owe-" + m.id} className="input num" style={{ width: 96 }} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-                  <button className="btn" type="submit">Save</button>
-                </form>
-              ) : (
-                <button type="button" className="link-btn num" aria-label={`${m.name} ${v > 0 ? "owes" : v < 0 ? "is owed" : "owes"} ${formatMoney(Math.abs(v))}. Change`}
-                  onClick={() => { setEditing(m.id); setText(centsToInput(Math.max(0, v))); setErr(""); }}
-                  style={{ color: v > 0 ? "var(--red)" : v < 0 ? "var(--green-ink)" : "var(--muted)", fontWeight: 700 }}>
-                  {v > 0 ? `owes ${formatMoney(v)}` : v < 0 ? `is owed ${formatMoney(-v)}` : "even"}
-                </button>
-              )}
-            </div>
+            <PayRow key={m.id} name={m.name} amount={Math.abs(v)} owedBack={v < 0 || (paid && p[p.length - 1].to === m.id)}
+              paid={paid} paidAmount={p.reduce((a, x) => a + x.amount, 0)}
+              onSave={(n) => updateShift((s) => setOwed(s, m.id, v < 0 ? -n : n, newId("adjust"), today))}
+              onPaid={() => markPaid(m.id, v)} onUndo={() => undo(m.id)} />
           );
         })}
       </div>
-      {err && <div className="error" role="alert">{err}</div>}
       <div className="small">Tap an amount to change it. Shoppers show what they're owed back.</div>
-      {covers.length > 0 && (
+      {(covers.length > 0 || coversPaid.length > 0) && (
         <>
-          <h2 className="eyebrow" style={{ margin: "10px 0 0" }}>Overtime and trades (pay today)</h2>
+          <h2 className="eyebrow" style={{ margin: "10px 0 0" }}>Overtime and trades (pay the shopper today)</h2>
           <div className="list">
             {covers.map((d, i) => (
-              <div className="row" key={d.mealId + d.from + i}>
-                <div style={{ fontWeight: 600 }}>{memberName(shift, d.from)}</div>
-                <div className="small num" style={{ fontWeight: 700 }}>owes {memberName(shift, d.to)} {formatMoney(d.amount)}</div>
-              </div>
+              <PayRow key={d.mealId + d.from + i} name={`${memberName(shift, d.from)} to ${memberName(shift, d.to).split(" ")[0]}`} amount={d.amount} paid={false}
+                onPaid={() => updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from: d.from, to: d.to, amount: d.amount, mealId: d.mealId }] }))}
+                onUndo={() => undefined} />
+            ))}
+            {coversPaid.map((x) => (
+              <PayRow key={x.id} name={`${memberName(shift, x.from)} to ${memberName(shift, x.to).split(" ")[0]}`} amount={x.amount} paid paidAmount={x.amount}
+                onPaid={() => undefined} onUndo={() => updateShift((s) => ({ ...s, settlements: s.settlements.filter((y) => y.id !== x.id) }))} />
             ))}
           </div>
         </>
@@ -157,13 +196,17 @@ function ShiftList() {
 function monthDues(shift: ReturnType<typeof useStore>["shift"], today: string) {
   const month = monthOf(today);
   const paid = duesPaid(shift, month);
+  const amountFor = (id: MemberId) => shift.amountOverrides?.[`${month}|${id}`] ?? shift.monthlyDues;
   const unpaid = shift.members.filter((m) => !paid.has(m.id));
-  const covers = shift.tour ? shift.tour.days.flatMap((d) => d.covers.map((c) => c.id)) : [];
-  const coverIds = [...new Set(covers)];
-  return { month, paid, unpaid, coverIds, owedTotal: unpaid.length * shift.monthlyDues + coverIds.length * shift.coverPrice };
+  const tourId = shift.tour?.id ?? "";
+  const coverIds = [...new Set(shift.tour ? shift.tour.days.flatMap((d) => d.covers.map((c) => c.id)) : [])];
+  const coverAmount = (id: MemberId) => shift.amountOverrides?.[`${tourId}|${id}`] ?? shift.coverPrice;
+  const coverPaid = (id: MemberId) => shift.settlements.find((x) => x.tourId === tourId && x.from === id && x.to === "kitty");
+  const owedTotal = unpaid.reduce((a, m) => a + amountFor(m.id), 0) + coverIds.filter((id) => !coverPaid(id)).reduce((a, id) => a + coverAmount(id), 0);
+  return { month, paid, amountFor, coverIds, coverAmount, coverPaid, tourId, owedTotal };
 }
 
-/** Monthly kitty: what's still owed for the month next to the kitty. */
+/** Monthly dues: what's still owed for the month next to the kitty. */
 function MonthTop() {
   const { shift, today } = useStore();
   const { month, owedTotal } = monthDues(shift, today);
@@ -176,33 +219,36 @@ function MonthTop() {
   );
 }
 
-/** Monthly kitty: where everyone stands on dues, plus overtime and trades at the cover rate. */
+/** Monthly dues: where everyone stands, edit and mark paid in place. Overtime and trades pay the cover rate. */
 function MonthList() {
-  const { shift, today } = useStore();
-  const { month, paid, coverIds } = monthDues(shift, today);
+  const { shift, today, updateShift } = useStore();
+  const { month, paid, amountFor, coverIds, coverAmount, coverPaid, tourId } = monthDues(shift, today);
+  const setAmount = (key: string, v: Cents) => updateShift((s) => ({ ...s, amountOverrides: { ...(s.amountOverrides ?? {}), [key]: v } }));
+  const dues = (id: MemberId) => shift.contributions.find((c) => c.kind === "dues" && c.month === month && c.memberId === id);
   return (
     <section aria-labelledby="mon-h" className="stack" style={{ gap: 8 }}>
-      <h2 id="mon-h" className="eyebrow" style={{ margin: 0 }}>{formatMonth(month)} dues, {formatMoney(shift.monthlyDues)} each</h2>
+      <h2 id="mon-h" className="eyebrow" style={{ margin: 0 }}>{formatMonth(month)} dues</h2>
       <div className="list">
         {shift.members.map((m) => (
-          <div className="row" key={m.id}>
-            <div style={{ fontWeight: 600 }}>{m.name}</div>
-            <div className="small num" style={{ fontWeight: 700, color: paid.has(m.id) ? "var(--green-ink)" : "var(--red)" }}>
-              {paid.has(m.id) ? "✓ Paid" : `owes ${formatMoney(shift.monthlyDues)}`}
-            </div>
-          </div>
+          <PayRow key={m.id} name={m.name} amount={amountFor(m.id)} paid={paid.has(m.id)} paidAmount={dues(m.id)?.amount}
+            onSave={(v) => setAmount(`${month}|${m.id}`, v)}
+            onPaid={() => updateShift((s) => ({ ...s, contributions: [...s.contributions, { id: newId("dues"), date: today, memberId: m.id, amount: amountFor(m.id), kind: "dues", month }] }))}
+            onUndo={() => updateShift((s) => ({ ...s, contributions: s.contributions.filter((c) => c !== dues(m.id)) }))} />
         ))}
       </div>
       {coverIds.length > 0 && (
         <>
-          <h2 className="eyebrow" style={{ margin: "10px 0 0" }}>Overtime and trades, {formatMoney(shift.coverPrice)} each</h2>
+          <h2 className="eyebrow" style={{ margin: "10px 0 0" }}>Overtime and trades this shift</h2>
           <div className="list">
-            {coverIds.map((id) => (
-              <div className="row" key={id}>
-                <div style={{ fontWeight: 600 }}>{memberName(shift, id)}</div>
-                <div className="small num" style={{ fontWeight: 700, color: "var(--red)" }}>owes {formatMoney(shift.coverPrice)}</div>
-              </div>
-            ))}
+            {coverIds.map((id) => {
+              const p = coverPaid(id);
+              return (
+                <PayRow key={id} name={memberName(shift, id)} amount={coverAmount(id)} paid={!!p} paidAmount={p?.amount}
+                  onSave={(v) => setAmount(`${tourId}|${id}`, v)}
+                  onPaid={() => updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from: id, to: "kitty", amount: coverAmount(id), tourId }] }))}
+                  onUndo={() => updateShift((s) => ({ ...s, settlements: s.settlements.filter((x) => x !== p) }))} />
+              );
+            })}
           </div>
         </>
       )}

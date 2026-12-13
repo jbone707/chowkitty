@@ -74,7 +74,9 @@ Each shift at each station has its own kitty and one treasurer.
   gates "You owe" and Mark paid for crew ("so far" until then). Covers' same-day dues are not held.
   The treasurer confirms on Balance; changing an amount clears it.
 - **Balance tab (treasurer)** (2026-12-13, James). Tabs for treasurers: Me, Run Shift, Balance,
-  More (Settle Up is a link from Balance; crew keep Settle Up). Top: kitty overall plus this shift.
+  More (crew keep Settle Up). Everything happens on Balance: each row has the amount (generated,
+  tap to edit) and a Mark paid button; paid rows read "✓ Paid" with Undo. Crew pay the kitty and
+  the kitty pays shoppers back (settlements tagged with `tourId`); dues paid add a contribution. Top: kitty overall plus this shift.
   A toggle up top switches Current shift / Monthly dues (starts on the one that fits the settle
   mode); a Calendar button opens the shift calendar for another day. Current shift: every crew name with what they owe for this shift (logged meals plus receipts on
   open meals, split by plates); tap to change, saved as an `Adjustment` against the kitty.
