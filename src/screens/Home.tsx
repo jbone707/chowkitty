@@ -4,7 +4,8 @@ import { guestDues, netBalances, suggestTransfers } from "../lib/ledger";
 import { More } from "../components/More";
 import { priorOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
-import { currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook, startTour } from "../lib/tour";
+import { currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, rotationView, shiftCook, startTour, tourComplete, tourCooks } from "../lib/tour";
+import { cookCounts } from "../lib/wrapup";
 import { go, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, PlannedMeal } from "../lib/types";
@@ -126,6 +127,8 @@ export function Home() {
         );
       })}
       {peopleHere(shift, tour, day).length === 0 && <div className="small">Nobody is checked in yet.</div>}
+
+      <CookOrder />
 
       {shiftCookId && (
         <More label={shiftCookId === me ? "Your past meals" : `Past meals by ${memberName(shift, shiftCookId)}`}>
@@ -357,3 +360,46 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
   );
 }
 
+
+
+/**
+ * Where you are in the cook rotation, so everyone knows when their turn is (James, 2026-12-13).
+ * Tap to see the whole order. Read-only: only the treasurer changes it.
+ */
+function CookOrder() {
+  const { shift, data, today } = useStore();
+  const [open, setOpen] = useState(false);
+  const me = data.meId;
+  const t = shift.tour;
+  const rotation = rotationView(shift);
+  const cooking = t && !tourComplete(t) ? tourCooks(shift, t).filter((id) => !(t.rotated ?? []).includes(id)) : [];
+  const waiting = rotation.filter((id) => !cooking.includes(id));
+  const place = waiting.indexOf(me) + 1;
+  const counts = cookCounts(shift, Number(today.slice(0, 4)));
+  if (!rotation.length) return null;
+  const line = cooking.includes(me) ? "You're cooking this shift"
+    : place === 1 ? "You're up next to cook"
+    : place > 1 ? `Your turn to cook: ${place} shifts from now`
+    : "Cook rotation";
+  return (
+    <section aria-label="Cook rotation">
+      <button type="button" className="quiet-link" aria-expanded={open} onClick={() => setOpen(!open)}
+        style={{ width: "100%", background: "none", border: "none", borderTop: "1px solid var(--line)", borderBottom: open ? "none" : "1px solid var(--line)", padding: 0, cursor: "pointer", textAlign: "left" }}>
+        <span>{line}</span>
+        <span className="link-btn" style={{ padding: 0, minHeight: 0 }}>{open ? "Hide" : "See the order"}</span>
+      </button>
+      {open && (
+        <div className="list">
+          {rotation.map((id, i) => (
+            <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start", ...(id === me ? { background: "var(--gold-tint)" } : {}) }}>
+              <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
+              <div style={{ flex: 1, fontWeight: id === me ? 700 : 500 }}>{memberName(shift, id)}{id === me ? " (you)" : ""}</div>
+              <div className="small num" style={{ marginRight: 8 }}>{counts.get(id) ?? 0} cooked</div>
+              {cooking.includes(id) ? <span className="badge">Cooking</span> : id === waiting[0] ? <span className="badge">Up next</span> : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
