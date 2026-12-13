@@ -33,7 +33,6 @@ export function ControlPanel() {
   const cook = shiftCook(shift, tour);
   const next = nextMeal(tour);
   const roll = tour.days[day];
-  const off = roll.here ? shift.members.filter((m) => !roll.here!.includes(m.id)) : [];
   const dues = guestDues(shift).filter((d) => d.date === dayDate(tour, day));
   const confirm = () => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, cooks: s.tour.cooks.map((c, i) => (i === 0 ? c ?? cook : c)), cookConfirmed: true } }));
   const day2 = tour.days.length > 1 ? shiftCook(shift, tour, 1) : null;
@@ -68,18 +67,28 @@ export function ControlPanel() {
         <h2 id="work-h" className="eyebrow" style={{ margin: 0 }}>Who's working</h2>
         {roll.here ? (
           <button type="button" className="card" onClick={() => go("here")} style={{ padding: "12px 14px", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}>
-            <div style={{ fontWeight: 600 }}>{roll.here.length} crew{roll.covers.length ? ` + ${plural(roll.covers.length, "cover")}` : ""}</div>
-            {off.length > 0 && (
-              <div className="small" style={{ marginTop: 4 }}>
-                Off: {off.map((m) => {
-                  const cover = roll.covers.find((c) => c.forId === m.id);
-                  return m.name + (cover ? ` (${memberName(shift, cover.id)} covering)` : "");
-                }).join(", ")}
-              </div>
-            )}
-            {roll.covers.some((c) => !c.forId) && (
-              <div className="small">Extra: {roll.covers.filter((c) => !c.forId).map((c) => memberName(shift, c.id)).join(", ")}</div>
-            )}
+            {tour.days.map((d, i) => {
+              const offI = d.here ? shift.members.filter((m) => !d.here!.includes(m.id)) : [];
+              return (
+                <div key={i} style={{ marginTop: i ? 8 : 0 }}>
+                  <div style={{ fontWeight: 600 }}>
+                    {tour.days.length > 1 ? `Day ${i + 1}: ` : ""}
+                    {d.here ? `${d.here.length} crew${d.covers.length ? ` + ${plural(d.covers.length, "cover")}` : ""}` : "Not set yet"}
+                  </div>
+                  {offI.length > 0 && (
+                    <div className="small">
+                      Off: {offI.map((m) => {
+                        const cover = d.covers.find((c) => c.forId === m.id);
+                        return m.name + (cover ? ` (${memberName(shift, cover.id)} covering)` : "");
+                      }).join(", ")}
+                    </div>
+                  )}
+                  {d.covers.some((c) => !c.forId) && (
+                    <div className="small">Extra: {d.covers.filter((c) => !c.forId).map((c) => memberName(shift, c.id)).join(", ")}</div>
+                  )}
+                </div>
+              );
+            })}
           </button>
         ) : (
           <button className="btn primary" onClick={() => go("here")}>Take roll call</button>
