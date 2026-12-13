@@ -92,6 +92,8 @@ export interface PlannedMeal {
   menu?: string;
   /** Past meals by this cook that crew asked for again. */
   requests?: { by: MemberId; mealId: string }[];
+  /** People working that day who are sitting this meal out. Everyone else here eats. */
+  notEating?: MemberId[];
   status: "open" | "skipped" | "done";
   /** The logged Meal once the treasurer closes it out. */
   mealId?: string;

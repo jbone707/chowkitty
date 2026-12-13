@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guestDues, kittySummary, perDay, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
-import { chargesForDay, isConfirmedCook, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
+import { addMeal, canRemoveMeal, chargesForDay, isConfirmedCook, mealEaters, missingMeals, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { cookCounts, yearWrapUp } from "./wrapup";
@@ -223,6 +223,23 @@ describe("this shift", () => {
   it("plans the shift's meals in order", () => {
     const t = startTour(base(), "2026-12-12", "t");
     expect(t.meals.map((m) => [m.day, m.kind])).toEqual([[0, "lunch"], [0, "dinner"], [1, "dinner"]]);
+  });
+  it("everyone working that day eats unless unticked, covers included", () => {
+    const s = base();
+    const t = startTour(s, "2026-12-12", "t");
+    t.days[0] = { here: ["a", "b"], covers: [{ id: "g", forId: "c" }] };
+    expect(mealEaters(s, t, t.meals[0])).toEqual(["a", "b", "g"]);
+    expect(mealEaters(s, t, { ...t.meals[0], notEating: ["b"] })).toEqual(["a", "g"]);
+  });
+  it("quick add only offers the missing meals and keeps them in order", () => {
+    const t = startTour(base(), "2026-12-12", "t");
+    expect(missingMeals(t, 0)).toEqual(["breakfast"]);
+    expect(missingMeals(t, 1)).toEqual(["breakfast", "lunch"]);
+    const t2 = addMeal(t, 0, "breakfast", "x");
+    expect(t2.meals.map((m) => [m.day, m.kind])).toEqual([[0, "breakfast"], [0, "lunch"], [0, "dinner"], [1, "dinner"]]);
+    expect(addMeal(t2, 0, "lunch", "y")).toBe(t2);
+    expect(canRemoveMeal(t.meals[0])).toBe(true);
+    expect(canRemoveMeal({ ...t.meals[0], receipts: [{ id: "r", by: "a", amount: 100 } as never] })).toBe(false);
   });
   it("one cook for the whole shift, from the rotation", () => {
     const s = base();

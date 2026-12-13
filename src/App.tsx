@@ -4,6 +4,7 @@ import { go, href, parseRoute, useRoute, type Route } from "./lib/route";
 import { useStore } from "./lib/store";
 import { EdgeSwipe } from "./components/EdgeSwipe";
 import { Home } from "./screens/Home";
+import { WhoEating } from "./screens/WhoEating";
 import { ControlPanel } from "./screens/ControlPanel";
 import { AddReceipt } from "./screens/AddReceipt";
 import { CloseOut } from "./screens/CloseOut";
@@ -18,7 +19,7 @@ import { Crew } from "./screens/Crew";
 import { WrapUp } from "./screens/WrapUp";
 
 const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Route[] }[] = [
-  { route: "home", label: "This Shift", icon: HomeIcon, also: ["here", "cook", "meals", "receipt", "close"] },
+  { route: "home", label: "This Shift", icon: HomeIcon, also: ["here", "cook", "meals", "receipt", "close", "eat"] },
   { route: "me", label: "Me", icon: MeIcon },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
   { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up"] },
@@ -67,6 +68,7 @@ export function App() {
         {route === "cook" && <CookPick />}
         {route === "meals" && <ShiftMeals />}
         {route === "close" && <CloseOut onSaved={setToast} />}
+        {route === "eat" && <WhoEating />}
         {route === "more" && <MoreMenu />}
         {route === "settings" && <Settings />}
         {route === "receipt" && <AddReceipt onSaved={setToast} />}

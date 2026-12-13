@@ -1,4 +1,5 @@
-import type { CalendarDate, Cents, Charge, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
+import { MEAL_KINDS } from "./format";
+import type { CalendarDate, Cents, Charge, MealKind, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
 
 // A "tour" is one shift on duty: a 24 or a 48. It holds the roll call for each
 // day and the planned meals, in order. Everything here is pure, for testing.
@@ -98,3 +99,27 @@ export function moveTo<T>(list: T[], from: number, to: number): T[] {
   out.splice(Math.max(0, Math.min(out.length, to)), 0, x);
   return out;
 }
+
+/** Who eats this meal: everyone working that day, minus anyone unticked. */
+export function mealEaters(shift: Shift, tour: Tour, meal: PlannedMeal): MemberId[] {
+  const out = new Set(meal.notEating ?? []);
+  return peopleHere(shift, tour, meal.day).filter((id) => !out.has(id));
+}
+
+/** Meals a day can still add. There is never a second lunch, so only the missing ones. */
+export function missingMeals(tour: Tour, day: number): MealKind[] {
+  const has = new Set(tour.meals.filter((m) => m.day === day && m.status !== "skipped").map((m) => m.kind));
+  return MEAL_KINDS.filter((k) => !has.has(k));
+}
+
+/** Add a meal to one day of this shift, kept in breakfast, lunch, dinner order. */
+export function addMeal(tour: Tour, day: number, kind: MealKind, id: string): Tour {
+  if (!missingMeals(tour, day).includes(kind)) return tour;
+  const add: PlannedMeal = { id, day, kind, cook: null, receipts: [], status: "open" };
+  const meals = [...tour.meals.filter((m) => !(m.day === day && m.kind === kind)), add]
+    .sort((a, b) => a.day - b.day || MEAL_KINDS.indexOf(a.kind) - MEAL_KINDS.indexOf(b.kind));
+  return { ...tour, meals };
+}
+
+/** A meal can be removed until someone has bought food for it. */
+export const canRemoveMeal = (m: PlannedMeal) => m.status === "open" && m.receipts.length === 0;

@@ -4,7 +4,7 @@ import { centsToInput, formatMoney, mealKindLabel, parseMoney } from "../lib/for
 import { newId } from "../lib/ids";
 import { afterCooked } from "../lib/rotation";
 import { crewCheck, mainShopper, mealShares } from "../lib/ledger";
-import { addDays, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook } from "../lib/tour";
+import { addDays, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook } from "../lib/tour";
 import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, Member, MemberId, Receipt } from "../lib/types";
@@ -42,7 +42,7 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
 
   const [totalText, setTotalText] = useState("");
   const [scanned, setScanned] = useState<Receipt | null>(null);
-  const [eaters, setEaters] = useState<MemberId[]>(here);
+  const [eaters, setEaters] = useState<MemberId[]>(() => mealEaters(shift, tour, planned));
   const [extras, setExtras] = useState<Member[]>([]);
   const [extraName, setExtraName] = useState("");
   const [extraErr, setExtraErr] = useState("");
