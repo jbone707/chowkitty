@@ -122,3 +122,5 @@ h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 800; 
 .suggest button.row { width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
 .suggest button.row:hover, .suggest button.row:focus-visible { background: var(--line-soft); }
 .suggest button.row + button.row { border-top: 1px solid var(--line-soft); }
+/* Sign-in cat: decoration only, never taller than a short strip. */
+.hungry-cat { display: block; width: 100%; height: auto; max-height: 170px; margin: -8px 0 -12px; overflow: visible; }

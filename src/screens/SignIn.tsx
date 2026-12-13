@@ -3,6 +3,7 @@ import * as api from "../lib/cloud";
 import { blankShift } from "../lib/blank";
 import { useAccount } from "../lib/account";
 import { usePageTitle } from "../lib/route";
+import { HungryCat } from "../components/HungryCat";
 import { More } from "../components/More";
 
 // Signing in with no password (shared crew accounts, 2026-12-13): type your email, tap the
@@ -144,6 +145,7 @@ export function SignIn({ join }: { join: string | null }) {
 
   return (
     <Frame>
+      <HungryCat />
       <div>
         <h1>Sign In</h1>
         <p className="lede">{inviteLine ?? "Your shift's meal kitty, on every phone on the crew."}</p>
