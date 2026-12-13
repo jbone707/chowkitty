@@ -94,6 +94,13 @@ Each shift at each station has its own kitty and one treasurer.
   gets "Invite [first]" (treasurer only): a general invite (`invite_person`, 30 days, one use) that
   signs them up to the department and does NOT open the inviting shift's books. Every shift's books
   stay isolated; `public.people` is reachable only through those functions (0003).
+- **Landing page** (2026-12-13, James: "a main website landing page ... a button that says make
+  this kitty purrrrr ... make your phone vibrate for as long as youre holding the button").
+  Signed-out visitors to www.chowkitty.com see `src/screens/Landing.tsx` (what it does, how it works);
+  the purr button vibrates while held (`src/lib/purr.ts`) and opens Sign In as `#signin` on release
+  (sliding off cancels; Back returns). iPhone Safari has no vibration, so the button and cat shake
+  on screen instead. Invite links, sign-in returns and the installed Home Screen app skip it. No
+  contact section until James has an address (he chose "No contact for now").
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
 - **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger
