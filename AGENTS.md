@@ -59,6 +59,11 @@ Each shift at each station has its own kitty and one treasurer.
   keys. A first-day person joins the rotation (top by default) until the treasurer takes them off.
   The cook is the shopper; anyone adds a "picked something up" receipt. The cook can add the menu;
   crew can heart past meals and ask that cook for one. The treasurer closes out each meal.
+- **Run Shift meals** (2026-12-13, James). Meals are grouped Day 1, then Day 2. Tap a meal for
+  Who's eating: everyone working that day is ticked, one tap takes someone off, saves instantly
+  (`notEating` on the planned meal; close-out starts from it). Quick add offers only the missing
+  breakfast/lunch/dinner for that day (never two of one). Delete is swipe left on the row (no undo,
+  no confirm); only meals with no receipts. A visible delete button is for a future desktop site only.
 - **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their
   set amount) straight to whoever bought the food, whatever the settle mode. Never on the tab.
 - **Money rules are per-shift treasurer settings** (2026-12-13, James: "all stations do it
