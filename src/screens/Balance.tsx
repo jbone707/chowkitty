@@ -332,7 +332,7 @@ function ShiftRows() {
               const both = nowAmt > 0 && nowAmt < t.amount;
               return (
                 <PayRow key={t.from + t.to} visitor={visitorTag} name={memberName(shift, t.from)} amount={t.amount} paid={false}
-                  note={`This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · since ${t.since === today ? "today" : formatDate(t.since, today)}`}
+                  note={`${nowAmt ? `This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · ` : ""}Since ${t.since === today ? "today" : formatDate(t.since, today)}`}
                   choices={both ? [{ label: `This shift ${formatMoney(nowAmt)}`, run: () => payDues(nowDues) }, { label: `All ${formatMoney(t.amount)}`, run: () => payDues(t.dues) }] : undefined}
                   onPaid={() => payDues(t.dues)}
                   onUndo={() => undefined} />
@@ -434,7 +434,7 @@ function MonthList() {
           const nowAmt = tour ? t.dues.filter((d) => d.date >= tour.start).reduce((a, d) => a + d.amount, 0) : 0;
           return (
             <PayRow key={t.from + t.to} visitor={`Not on ${shift.name}`} name={memberName(shift, t.from)} amount={t.amount} paid={false}
-              note={`This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · since ${t.since === today ? "today" : formatDate(t.since, today)}`}
+              note={`${nowAmt ? `This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · ` : ""}Since ${t.since === today ? "today" : formatDate(t.since, today)}`}
               onPaid={() => payDues(t.dues)} onUndo={() => undefined} />
           );
         })}
