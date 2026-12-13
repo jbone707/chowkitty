@@ -102,7 +102,9 @@ Each shift at each station has its own kitty and one treasurer.
   on screen instead. Android Chrome blocks vibration until the page has had one tap, and a finger
   still down isn't a tap yet (James's Pixel 9 Pro XL didn't buzz, 2026-12-13), so on a fresh page
   the first press "wakes the kitty" (short purr on release, a hint line, no navigation) and the next
-  hold purrs throughout (`needsWake`). Invite links, sign-in returns and the installed Home Screen app skip it. No
+  hold purrs throughout (`needsWake`). Sign-in opens only after a real hold (`HOLD_MS`, 0.9 s, a gold
+  bar fills along the button); a quick tap just says to keep holding (James: "the second you press
+  it the login appears"). Invite links, sign-in returns and the installed Home Screen app skip it. No
   contact section until James has an address (he chose "No contact for now").
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.

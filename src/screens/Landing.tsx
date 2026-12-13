@@ -32,8 +32,8 @@ const STEPS: { title: string; text: string; icon: ReactElement }[] = [
 
 export function Landing({ onEnter }: { onEnter: () => void }) {
   usePageTitle("Meal Money for the Fire House");
-  // Android Chrome: the first press wakes the kitty (see needsWake); both buttons share it.
-  const [woke, setWoke] = useState(false);
+  // A line under the buttons after a short tap or the Android wake-up; both buttons share it.
+  const [hint, setHint] = useState("");
   return (
     <div className="landing">
       <header className="top landing-top">
@@ -51,7 +51,7 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
             Chowkitty keeps track of who cooked, who ate and who owes, so the shift eats well and nobody has to chase anybody for
             grocery money.
           </p>
-          <PurrButton onEnter={onEnter} woke={woke} onWake={() => setWoke(true)} />
+          <PurrButton onEnter={onEnter} hint={hint} onHint={setHint} />
         </section>
 
         <section className="landing-section" aria-labelledby="how">
@@ -87,7 +87,7 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
 
         <section className="landing-end">
           <p className="landing-lede">Hungry? Sign in or make an account. It's free.</p>
-          <PurrButton onEnter={onEnter} woke={woke} onWake={() => setWoke(true)} />
+          <PurrButton onEnter={onEnter} hint={hint} onHint={setHint} />
         </section>
       </main>
       <footer className="landing-foot small">© {new Date().getFullYear()} Chowkitty</footer>
@@ -96,9 +96,13 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
 }
 
 /** Purrs while held (vibration where the phone allows it, a shake everywhere), opens sign-in on release. */
-function PurrButton({ onEnter, woke, onWake }: { onEnter: () => void; woke: boolean; onWake: () => void }) {
+/** How long the button must be held before letting go opens sign-in. */
+export const HOLD_MS = 900;
+
+function PurrButton({ onEnter, hint, onHint }: { onEnter: () => void; hint: string; onHint: (h: string) => void }) {
   const [purring, setPurring] = useState(false);
   const purr = useRef<Purr | null>(null);
+  const started = useRef(0);
   // This press can't vibrate yet (Android Chrome before the first tap): it wakes the kitty instead.
   const waking = useRef(false);
 
@@ -112,32 +116,43 @@ function PurrButton({ onEnter, woke, onWake }: { onEnter: () => void; woke: bool
 
   const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return;
+    e.preventDefault();
     // Keep getting this finger's events even if it slides a little.
     e.currentTarget.setPointerCapture?.(e.pointerId);
     purr.current?.stop();
     waking.current = needsWake();
     purr.current = waking.current ? { stop: () => undefined } : startPurr();
+    started.current = performance.now();
+    onHint("");
     setPurring(true);
     document.documentElement.classList.add("purring");
   };
-  const up = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const release = (inside: boolean) => {
     if (!purr.current) return;
+    const held = performance.now() - started.current;
     stop();
-    // Let go over the button: in you go. Slid off first: changed your mind.
-    const r = e.currentTarget.getBoundingClientRect();
-    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     if (!inside) return;
-    if (waking.current && needsWake() === false) {
+    if (waking.current && !needsWake()) {
       // Lifting the finger counted as the first tap: a short purr now, and the next hold purrs throughout.
       try {
         navigator.vibrate(WAKE_PATTERN);
       } catch {
         // No purr; the next hold still works.
       }
-      onWake();
+      onHint("Kitty's awake. Now press and hold to feel the purr.");
+      return;
+    }
+    // A quick tap only teases the kitty: sign-in opens after a real hold.
+    if (held < HOLD_MS) {
+      onHint("Keep holding until the gold bar fills up.");
       return;
     }
     onEnter();
+  };
+  const up = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    // Let go over the button: in you go. Slid off first: changed your mind.
+    const r = e.currentTarget.getBoundingClientRect();
+    release(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
   };
 
   return (
@@ -145,21 +160,24 @@ function PurrButton({ onEnter, woke, onWake }: { onEnter: () => void; woke: bool
       <button
         type="button"
         className={"btn primary purr-btn" + (purring ? " is-purring" : "")}
+        style={{ ["--hold" as string]: HOLD_MS + "ms" }}
         onPointerDown={down}
         onPointerUp={up}
-        onPointerCancel={stop}
+        // The phone took the touch over (a system gesture): count it as a release on the button.
+        onPointerCancel={() => release(true)}
         onContextMenu={(e) => e.preventDefault()}
         // Keyboard and screen readers: no hold, a short purr and straight in.
         onClick={(e) => {
-          if (e.detail !== 0) return;
+          if (e.detail !== 0 || purr.current) return;
           if (canVibrate()) navigator.vibrate(120);
           onEnter();
         }}
       >
+        <span className="purr-fill" aria-hidden="true" />
         <PawIcon />
         <span>Make this kitty purrrrr</span>
       </button>
-      <p className="purr-hint small" aria-live="polite">{woke ? "Kitty's awake. Now press and hold to feel the purr." : ""}</p>
+      <p className="purr-hint small" aria-live="polite">{hint}</p>
     </div>
   );
 }
