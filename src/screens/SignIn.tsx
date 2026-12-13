@@ -163,12 +163,19 @@ export function StartShift({ problem, onCreated }: { problem: string; onCreated:
   const [me, setMe] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // Picked from the department's list, never typed (James, 2026-12-13), so a department recap
+  // later lines up. The database holds the list and refuses anything else.
+  const [options, setOptions] = useState<{ stations: string[]; shifts: string[] } | null>(null);
   usePageTitle("Start Your Shift");
+
+  useEffect(() => {
+    api.startOptions().then(setOptions).catch((x) => setErr(api.friendly(x)));
+  }, []);
 
   async function create(e: FormEvent) {
     e.preventDefault();
-    if (!station.trim()) return setErr("Enter your station, like Station 7.");
-    if (!name.trim()) return setErr("Enter your shift, like C Shift.");
+    if (!station) return setErr("Pick your station.");
+    if (!name) return setErr("Pick your shift.");
     if (!me.trim()) return setErr("Enter your name the way the crew knows it, like Mike R.");
     setErr("");
     setBusy(true);
@@ -191,12 +198,19 @@ export function StartShift({ problem, onCreated }: { problem: string; onCreated:
       <form className="card form-card" onSubmit={create} noValidate>
         <div className="field">
           <label htmlFor="st">Station</label>
-          <input id="st" className="input" value={station} onChange={(e) => setStation(e.target.value)} autoComplete="off" />
+          <select id="st" className="input" value={station} onChange={(e) => setStation(e.target.value)} disabled={!options}>
+            <option value="">{options ? "Pick your station" : "Loading..."}</option>
+            {options?.stations.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
         </div>
-        <div className="field">
-          <label htmlFor="sh">Shift</label>
-          <input id="sh" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-        </div>
+        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label" style={{ marginBottom: 6 }}>Shift</legend>
+          <div className="seg">
+            {options?.shifts.map((s) => (
+              <button key={s} type="button" aria-pressed={name === s} onClick={() => setName(s)}>{s}</button>
+            ))}
+          </div>
+        </fieldset>
         <div className="field">
           <label htmlFor="me">Your name</label>
           <input id="me" className="input" value={me} onChange={(e) => setMe(e.target.value)} autoComplete="name" />

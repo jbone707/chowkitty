@@ -124,6 +124,14 @@ export async function createShift(doc: Shift): Promise<string> {
   return data as string;
 }
 
+/** The stations and shifts a new kitty can be started for (James, 2026-12-13: a fixed list). */
+export async function startOptions(): Promise<{ stations: string[]; shifts: string[] }> {
+  const { data, error } = await need().rpc("start_options");
+  if (error) throw error;
+  const row = (data as { stations: string[]; shifts: string[] }[] | null)?.[0];
+  return { stations: row?.stations ?? [], shifts: row?.shifts ?? [] };
+}
+
 /** Who on this shift has joined, by their person on the crew list. */
 export async function linkedMembers(shiftId: string): Promise<{ memberId: MemberId; userId: string }[]> {
   const { data, error } = await need().from("shift_members").select("member_id, user_id").eq("shift_id", shiftId);

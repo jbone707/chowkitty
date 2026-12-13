@@ -51,13 +51,22 @@ select set_config('t.a', public.create_shift('{
     "meals": [{"id": "m1", "status": "open", "receipts": []}, {"id": "m2", "status": "done", "receipts": [{"id": "r0", "amount": 900}]}]}
 }'::jsonb)::text, false);
 select t.as_user('tB');
-select set_config('t.b', public.create_shift('{"station": "Station 12", "name": "B Shift", "treasurerId": "b", "members": [{"id": "b", "name": "Bo E."}]}'::jsonb)::text, false);
+select set_config('t.b', public.create_shift('{"station": "Station 11", "name": "B Shift", "treasurerId": "b", "members": [{"id": "b", "name": "Bo E."}]}'::jsonb)::text, false);
+
+-- ---------------------------------------------------------- fixed list of stations and shifts (0002)
+select t.as_user('x');
+select t.ok((select cardinality(stations) = 11 and stations[11] = 'Station 11' and shifts = array['A Shift','B Shift','C Shift'] from public.start_options()), 'start options are Station 1-11 and A, B, C');
+select t.refused($$select public.create_shift('{"station": "Station 12", "name": "A Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a station off the list is refused');
+select t.refused($$select public.create_shift('{"station": "Station 3", "name": "D Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a shift off the list is refused');
+select t.refused($$select public.create_shift('{"station": "station 3", "name": "A shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a typed lookalike is refused');
+select t.refused($$select public.create_shift('{"station": "Station 7", "name": "C Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '23505', 'one kitty per station and shift');
+select t.ok((select count(*) from public.shifts) = 0, 'a refused start leaves nothing behind');
 
 -- ---------------------------------------------------------- isolation
 select t.as_user('tA');
 select t.ok((select count(*) from public.shifts) = 1 and (select station from public.shifts) = 'Station 7', 'treasurer A sees only shift A');
 select t.as_user('tB');
-select t.ok((select count(*) from public.shifts) = 1 and (select station from public.shifts) = 'Station 12', 'treasurer B sees only shift B');
+select t.ok((select count(*) from public.shifts) = 1 and (select station from public.shifts) = 'Station 11', 'treasurer B sees only shift B');
 select t.ok((select count(*) from public.shift_members) = 1, 'treasurer B sees only shift B''s sign-ins');
 select t.refused(format('select t.save(%L, ''$1'')', current_setting('t.a')), 'P0002', 'treasurer B cannot read shift A to save it');
 select t.refused(format('select public.save_shift(%L, ''{"station":"x","name":"y","treasurerId":"b","members":[{"id":"b"}]}'', 1)', current_setting('t.a')), '42501', 'treasurer B cannot overwrite shift A');
@@ -143,7 +152,9 @@ select t.ok((select count(*) from public.shifts) = 0, 'someone taken off the cre
 select t.as_user('tA');
 select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{treasurerId}', '"gone"')$$), '22023', 'the treasurer must stay on the crew list');
 select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$$1 - 'station'$$), '22023', 'a save without a station is refused');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{name}', '"A Shift"')$$), '22023', 'the shift can''t be renamed');
 
 reset role;
-select t.ok((select count(*) from public.migration_ledger where name = '0001_shared_crews' and sha256 ~ '^[0-9a-f]{64}$') = 1, 'ledger row recorded with a hash');
+select t.refused($$update public.shifts set station = 'Stn 7' where station = 'Station 7'$$, '23514', 'the table itself refuses a station not named Station N');
+select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 2, 'both ledger rows recorded with a hash');
 \echo 'all database checks passed'

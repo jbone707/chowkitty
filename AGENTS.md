@@ -50,6 +50,12 @@ Each shift at each station has its own kitty and one treasurer.
   "Turn off sign-in", removes their access. A signed-in person on no shift can start one and
   becomes its treasurer. Supabase's own email only reaches the project's team; Resend on
   chowkitty.com is next (James, 2026-12-13), and then the email can carry a code as well.
+- **Stations and shifts come from a list** (2026-12-13, James: "station 1-11 and shifts A B C ...
+  so if we want to do a department recap it will all be consistent"). `public.departments` holds
+  the list (one department, `main`: 11 stations, A/B/C); Start Your Shift reads it through
+  `start_options`, and the database refuses anything else. One kitty per station and shift; a
+  second person picking a taken one is told to ask its treasurer for an invite. A shift's station
+  and shift can't be renamed. A department recap is later work; isolation is unchanged.
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
 - **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger
