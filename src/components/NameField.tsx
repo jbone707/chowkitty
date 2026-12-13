@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { friendly, searchPeople, shareLink, type Person } from "../lib/cloud";
 import { useCloud } from "../lib/cloudStore";
+import { useStore } from "../lib/store";
 import type { Member, MemberId } from "../lib/types";
 
 // A name box that finds people as you type (James, 2026-12-13): first people this shift has
@@ -37,6 +38,7 @@ export function NameField({ id, label, value, onChange, onPick, known = [], desc
   picked?: boolean;
 }) {
   const cloud = useCloud();
+  const { shift } = useStore();
   const q = value.trim().toLowerCase();
   const [found, setFound] = useState<{ q: string; people: Person[] } | null>(null);
 
@@ -54,7 +56,10 @@ export function NameField({ id, label, value, onChange, onPick, known = [], desc
 
   const local = q.length >= 2 ? known.filter((m) => matches(m.name, q)).slice(0, 4) : [];
   const localPeople = new Set(local.map((m) => m.personId).filter(Boolean));
-  const people = found && found.q === q ? found.people.filter((p) => !localPeople.has(p.id)) : [];
+  // This shift's own crew are picked from the crew list, never here.
+  const here = `${shift.station} ${shift.name}`;
+  const onCrew = (p: Person) => shift.members.some((m) => m.personId === p.id || (p.home === here && m.name === p.name));
+  const people = found && found.q === q ? found.people.filter((p) => !localPeople.has(p.id) && !onCrew(p)) : [];
   const shown = !picked && q.length >= 2 && (local.length > 0 || people.length > 0);
 
   return (
