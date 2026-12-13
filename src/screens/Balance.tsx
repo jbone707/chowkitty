@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { centsToInput, formatDate, formatMoney, formatMonth, formatSigned, monthOf, parseMoney } from "../lib/format";
-import { crewCheck, duesPaid, kittySummary, mealShares } from "../lib/ledger";
+import { crewCheck, duesPaid, kittySummary, mealShares, netBalances } from "../lib/ledger";
+import { useCloud } from "../lib/cloudStore";
+import { sendOwe } from "../lib/push";
 import { coverTabs, owedReasons, priorOwed, setOwed, shiftOwed, shiftSpent, totalOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
-import { go, usePageTitle } from "../lib/route";
+import { go, href, usePageTitle } from "../lib/route";
+import { paymentCheck } from "../lib/pay";
 import { CalendarIcon } from "../components/icons";
 import { memberName, useStore } from "../lib/store";
 import type { Cents, MemberId } from "../lib/types";
@@ -33,7 +36,17 @@ export function Balance() {
   // Regulars' unpaid earlier shifts are on This Month (James, 2026-12-13).
   const coversOwe = coverTabs(shift).reduce((a, t) => a + t.amount, 0);
   const stillOwed = tour ? [...shiftOwed(shift).values()].filter((v) => v > 0).reduce((a, v) => a + v, 0) + coversOwe : 0;
-  const confirm = (v: boolean) => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, totalsConfirmed: v } }));
+  const cloud = useCloud();
+  const [told, setTold] = useState("");
+  const confirm = (v: boolean) => {
+    updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, totalsConfirmed: v } }));
+    setTold("");
+    if (!v || !cloud) return;
+    // Totals are in: a push to everyone who owes, to pay in one tap.
+    const owe = [...netBalances(shift)].filter(([id, n]) => n < 0 && id !== "kitty").map(([id]) => id);
+    const ids = [...new Set([...owe, ...coverTabs(shift).map((t) => t.from)])];
+    if (ids.length) void cloud.saved().then((ok): Promise<"sent" | "none"> | "none" => (ok ? sendOwe(cloud.shiftId, ids) : "none")).then((r) => r === "sent" && setTold("Pay reminders sent."));
+  };
 
   return (
     <div className="stack-lg">
@@ -70,12 +83,14 @@ export function Balance() {
         )}
       </section>
 
+      <CheckLink />
+
       {monthly ? <MonthList /> : <ShiftList />}
 
       {tour && (
         confirmed ? (
           <div className="card" style={{ padding: 14, background: "var(--green-tint)", borderColor: "transparent" }} role="status">
-            <div style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ Totals confirmed. The crew can pay.</div>
+            <div style={{ fontWeight: 700, color: "var(--green-ink)" }}>✓ Totals confirmed. The crew can pay.{told ? ` ${told}` : ""}</div>
             <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => confirm(false)}>Undo</button>
           </div>
         ) : (
@@ -300,7 +315,7 @@ function ShiftRows() {
     return (
       <PayRow key={m.id} name={m.name} note={noteFor(m.id, false)} amount={Math.max(0, v)}
         paid={v <= 0 && mine.length > 0} paidAmount={mine.reduce((a, x) => a + x.amount, 0)}
-        paidLabel={mine.length > 1 && new Set(mine.map((x) => x.to)).size > 1 ? `Paid ${[...new Set(mine.map((x) => (x.to === "kitty" ? "kitty" : first(x.to))))].join(" and ")}` : last ? (last.to === "kitty" ? "Paid to kitty" : `Paid ${first(last.to)}`) : undefined}
+        paidLabel={mine.some((x) => x.claim && !x.claim.confirmed) ? "Says paid, not confirmed" : mine.length > 1 && new Set(mine.map((x) => x.to)).size > 1 ? `Paid ${[...new Set(mine.map((x) => (x.to === "kitty" ? "kitty" : first(x.to))))].join(" and ")}` : last ? (last.to === "kitty" ? "Paid to kitty" : `Paid ${first(last.to)}`) : undefined}
         onSave={(n) => updateShift((s) => setOwed(s, m.id, n, newId("adjust"), today))}
         choices={cookFirst ? [...toCook, toKitty] : [toKitty, ...toCook]} split={split}
         onPaid={toKitty.run} onUndo={() => undo(m.id, false)} />
@@ -357,6 +372,19 @@ function ShiftRows() {
       )}
       <div className="small">Tap an amount to change it. Unpaid earlier shifts are on This Month.</div>
     </section>
+  );
+}
+
+/** The month-end check, with how many need a look. */
+function CheckLink() {
+  const { shift, today } = useStore();
+  const c = paymentCheck(shift, monthOf(today), today);
+  const n = c.unconfirmed.length + c.disputed.length + c.never.length;
+  return (
+    <a className="quiet-link" href={href("check")} style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+      Check payments
+      <span className="small" style={{ color: n ? "var(--red)" : "var(--green-ink)", fontWeight: 700 }}>{n ? `${n} to look at` : "✓ All clear"}</span>
+    </a>
   );
 }
 

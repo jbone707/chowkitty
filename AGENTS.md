@@ -31,6 +31,27 @@ Each shift at each station has its own kitty and one treasurer.
   amount goes through `formatMoney`. Splits hand leftover pennies to the first eaters so shares add up.
 - **v1 is tracking only** (2026-12-12, James). No real money moves. Settle Up records payments made
   outside the app (cash, Venmo). Stripe Connect / Issuing is planned later, not now. No platform cut.
+- **Pay with free apps; Chowkitty never holds money** (2026-12-13, James approved the plan "Chowkitty:
+  moving money without the fees" because card and bank fees would push crews to free Venmo, and
+  treasurers must not go through a long sign-up). Each person adds their Venmo / Cash App / PayPal /
+  Zelle once (How You Get Paid, `members[].pay`). Once totals are confirmed, Me shows "Pay $X" and
+  the Pay screen nets it to one payment per person (`myPayments`: the kitty, or with "Usually, crew
+  pay: the cook" whoever is owed). Pay with Venmo / Cash App / PayPal opens a link with the amount
+  and note filled in (Venmo's format is undocumented, so the username and Copy the amount are always
+  shown; Zelle has no links, only Copy). "I paid" saves a settlement with `claim` that counts at once;
+  the person paid (the treasurer for the kitty) answers Got it (confirmed) or Didn't get it (the
+  payment comes off and a `disputes` entry is kept). Balance > Check payments is the month-end check:
+  never came, never said they paid, not confirmed yet, confirmed; each with Nudge. Logic in
+  `src/lib/pay.ts`. Crew may save only their own pay usernames, their own unconfirmed claims, and
+  answers to claims made to them (0004).
+- **Pay reminders are web push** (2026-12-13, James: web push like his other app, iPhone and
+  Android). `public/sw.js` shows them; `api/push.ts` sends them as the signed-in person who asked,
+  with words built from the books (`api/push-message.ts`), never from the phone. Three kinds: totals
+  confirmed (to everyone who owes), I paid (to the person paid), Nudge (treasurer to one person).
+  Android shows Pay now / I paid buttons; iPhone needs Chowkitty on the Home Screen (iOS 16.4+) and
+  shows no buttons, so a tap opens Pay. Needs `VITE_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in
+  Vercel. Sign out turns reminders off on that phone only. A Capacitor app is the fallback only if
+  iPhone delivery proves unreliable.
 - **A meal's kitty payback is fixed when it is saved** (2026-12-12, v1 build). Changing the shift's
   "who pays shoppers back" setting never rewrites past meals.
 - **Shared crew accounts** (2026-12-13, James approved; Supabase chosen for row security in the
@@ -69,7 +90,9 @@ Each shift at each station has its own kitty and one treasurer.
   insert whose hash covers the file above the marker (`npm run migration-hash -- --write` after an
   edit) and a grant assertion block. James runs them in the Supabase SQL editor. 0001, 0002 and 0003 ran
   2026-12-13 and were checked read-only (ledger hashes df22caf1d4b4, fa32d2eab796, c052ea6c0b83; row security on,
-  anon has nothing). 0002's first run stopped on a shift typed before the list ("5" / "A") and kept
+  anon has nothing). 0004 ran 2026-12-13 at James's go-ahead ("setup all of those things"), loaded from
+  GitHub at 237656c with a sha256 check, and was checked read-only (ledger hash 351861304b8d; push_subscriptions
+  row security on, app role can't read it, anon can't call push_targets). 0002's first run stopped on a shift typed before the list ("5" / "A") and kept
   nothing; the file now converts such rows first. Check existing rows before adding a constraint.
 - **Receipt reading is checked by a person before saving** (2026-12-13, James). The model fills in
   store, date, items and total; the shopper can fix the total before saving. Model text is cleaned of

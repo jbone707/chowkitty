@@ -5,7 +5,7 @@ import { crewCheck, mainShopper, mealShares } from "./ledger";
 import type { AppData, CalendarDate, Contribution, Cents, Meal, Member, MemberId, Settlement, Shift, Tour } from "./types";
 
 /** Bump when the demo changes enough that old preview saves should be replaced (3: a month of shifts). */
-export const DEMO_VERSION = 5;
+export const DEMO_VERSION = 6;
 
 // Fictional demo crew. Every name here is made up.
 
@@ -185,6 +185,19 @@ export function demoData(today: CalendarDate, kind: DemoKind = "split"): AppData
     const kyle = cShift.charges.find((c) => c.tourId === t.id && c.day === 0 && c.memberId === "cov_kyle");
     if (kyle) cShift.settlements.push({ id: "seed_now_kyle", date: today, from: "cov_kyle", to: "kitty", amount: kyle.amount, mealId: kyle.id });
   }
+
+  // Pay apps and "I paid" (2026-12-13): a few people have added how they get paid, one payment
+  // to the kitty waits for James's "Got it", and one never arrived, so Check payments has rows.
+  const handles: Record<string, Member["pay"]> = {
+    james: { venmo: "James-T-Sample", zelle: "james@example.com", prefer: "venmo" },
+    tina: { venmo: "Tina-W-Sample", cashapp: "TinaWSample" },
+    mike: { cashapp: "MikeRSample", prefer: "cashapp" },
+    dave: { zelle: "555-010-0199" },
+  };
+  cShift.members = cShift.members.map((m) => (handles[m.id] ? { ...m, pay: handles[m.id] } : m));
+  const yesterday = addDays(today, -1);
+  cShift.settlements.push({ id: "seed_claim_luis", date: yesterday, from: "luis", to: "kitty", amount: 2500, claim: { at: yesterday + "T19:10:00Z", app: "venmo" } });
+  cShift.disputes = [{ id: "seed_dispute_ray", date: yesterday, from: "ray", to: "kitty", amount: 3000 }];
 
   return { version: 2, demo: DEMO_VERSION, demoKind: kind, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
 }

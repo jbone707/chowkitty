@@ -194,7 +194,40 @@ select t.ok(public.accept_invite(current_setting('t.inv3')) = current_setting('t
 select t.ok((select count(*) from public.search_people('Gus')) = 1, 'crew can search too');
 select t.refused(format('select public.invite_person(%L, ''Zed'')', current_setting('t.a')), '42501', 'crew cannot send a general invite');
 
+-- ---------------------------------------------------------- pay in the app and push reminders (0004)
+select t.as_user('cA');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{members,2,pay}', '{"venmo":"Cal-B"}')$$) > 0, 'crew saves their own pay usernames');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{members,0,pay}', '{"venmo":"Thief"}')$$), '42501', 'crew cannot change someone else''s pay usernames');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{settlements}', ($1 -> 'settlements') || '[{"id":"k1","from":"c","to":"kitty","amount":1500,"claim":{"at":"x"}}]')$$) > 0, 'crew says I paid the kitty');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{settlements}', ($1 -> 'settlements') || '[{"id":"k2","from":"c","to":"t","amount":500,"claim":{"at":"x"}}]')$$) > 0, 'crew says I paid a person');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{settlements}', ($1 -> 'settlements') || '[{"id":"k3","from":"t","to":"co","amount":500,"claim":{"at":"x"}}]')$$), '42501', 'crew cannot add a payment between two other people');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{settlements}', ($1 -> 'settlements') || '[{"id":"k4","from":"c","to":"kitty","amount":1500}]')$$), '42501', 'crew still cannot mark paid without a claim');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{settlements}', (select jsonb_agg(case when s->>'id' = 'k1' then jsonb_set(s, '{claim,confirmed}', 'true') else s end) from jsonb_array_elements($1 -> 'settlements') s))$$), '42501', 'crew cannot confirm their own payment to the kitty');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{settlements}', '[]')$$), '42501', 'crew cannot take other payments off');
+select t.as_user('tA');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{settlements}', (select jsonb_agg(case when s->>'id' = 'k2' then jsonb_set(s, '{claim,confirmed}', 'true') else s end) from jsonb_array_elements($1 -> 'settlements') s))$$) > 0, 'the treasurer confirms what Cal paid them');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{settlements}', ($1 -> 'settlements') || '[{"id":"k5","from":"t","to":"c","amount":700,"claim":{"at":"x"}}]')$$) > 0, 'the treasurer says I paid Cal');
+select t.as_user('cA');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{settlements}', (select jsonb_agg(case when s->>'id' = 'k2' then s - 'claim' else s end) from jsonb_array_elements($1 -> 'settlements') s))$$), '42501', 'crew cannot rewrite their confirmed payment');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set(jsonb_set($1, '{settlements}', (select jsonb_agg(s) from jsonb_array_elements($1 -> 'settlements') s where s->>'id' <> 'k5')), '{disputes}', '[{"id":"d1","date":"2026-12-13","from":"t","to":"c","amount":700}]')$$) > 0, 'Cal says he never got it: payment off, dispute kept');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{disputes}', ($1 -> 'disputes') || '[{"id":"d2","date":"2026-12-13","from":"co","to":"t","amount":100}]')$$), '42501', 'crew cannot add a dispute about a payment to someone else');
+select public.save_push_subscription('https://push.example/cal1', 'p256dh-key-for-cal-phone-xxxx', 'auth-cal-1');
+select t.ok(public.my_push_count() = 1, 'Cal''s phone has reminders on');
+select t.refused($$select * from public.push_subscriptions$$, '42501', 'the push table itself is not readable');
+select t.refused($$select public.save_push_subscription('http://insecure', 'p256dh-key-for-cal-phone-xxxx', 'auth-cal-1')$$, '23514', 'only https push endpoints');
+select t.as_user('tA');
+select t.ok((select count(*) from public.push_targets(current_setting('t.a')::uuid, array['c'])) = 1, 'the treasurer can reach Cal''s phone');
+select t.ok(public.my_push_count() = 0, 'the treasurer has no phones with reminders yet');
+select t.as_user('tB');
+select t.refused(format('select * from public.push_targets(%L, array[''c''])', current_setting('t.a')), '42501', 'another shift cannot reach Cal''s phone');
+select t.refused(format('select public.drop_push_endpoint(%L, ''https://push.example/cal1'')', current_setting('t.a')), '42501', 'another shift cannot drop Cal''s phone');
+select public.drop_push_endpoint(current_setting('t.b')::uuid, 'https://push.example/cal1');
+select t.as_user('cA');
+select t.ok(public.my_push_count() = 1, 'dropping through a shift Cal is not on does nothing');
+select public.forget_push_subscription('https://push.example/cal1');
+select t.ok(public.my_push_count() = 0, 'Cal turns reminders off');
+
 reset role;
 select t.refused($$update public.shifts set station = 'Stn 7' where station = 'Station 7'$$, '23514', 'the table itself refuses a station not named Station N');
-select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 3, 'all three ledger rows recorded with a hash');
+select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 4, 'all four ledger rows recorded with a hash');
 \echo 'all database checks passed'
