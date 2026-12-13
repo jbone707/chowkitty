@@ -81,7 +81,7 @@ export function App() {
         {route === "receipt" && <AddReceipt onSaved={setToast} />}
         {route === "settle" && (isTreasurer ? <SettleUp /> : <Home />)}
         {route === "balance" && <Balance />}
-        {route === "kitty" && <Kitty />}
+        {route === "kitty" && (isTreasurer ? <Balance /> : <Kitty />)}
         {route === "crew" && <Crew />}
         {route === "wrap-up" && <WrapUp />}
       </main>

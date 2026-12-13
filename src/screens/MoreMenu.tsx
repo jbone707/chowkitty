@@ -8,7 +8,8 @@ export function MoreMenu() {
   const { today, isTreasurer, seesKitty } = useStore();
   usePageTitle("More");
   const links: { route: Route; label: string; show: boolean }[] = [
-    { route: "kitty", label: "Kitty", show: seesKitty },
+    // Treasurers have all of this on Balance now (James, 2026-12-13). Crew still see it if allowed.
+    { route: "kitty", label: "Kitty", show: seesKitty && !isTreasurer },
     { route: "crew", label: "Crew and cook rotation", show: true },
     { route: "wrap-up", label: `${yearOf(today)} Wrap-Up`, show: true },
     { route: "settings", label: "Settings", show: isTreasurer },
