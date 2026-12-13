@@ -454,3 +454,13 @@ describe("balance tab", () => {
     expect(netBalances({ ...s, adjustments: s.adjustments }).get("kitty")).toBe(-500);
   });
 });
+
+describe("pennies across a shift", () => {
+  it("one receipt over several meals leaves everyone within a cent", () => {
+    const base = shift([], { plan: [["lunch", "dinner"], ["breakfast", "lunch", "dinner"]] });
+    const t = startTour(base, "2026-12-12", "t");
+    const s = addReceiptTo({ ...base, tour: t }, t.meals.map((m) => m.id), { id: "r", by: "a", amount: 14701, receipt: null });
+    const owed = [...shiftOwed(s)].filter(([id]) => id !== "a").map(([, v]) => v);
+    expect(Math.max(...owed) - Math.min(...owed)).toBeLessThanOrEqual(1);
+  });
+});

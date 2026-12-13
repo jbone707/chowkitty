@@ -78,7 +78,9 @@ Each shift at each station has its own kitty and one treasurer.
   tap to edit) and a Mark paid button; paid rows read "✓ Paid" with Undo. Settings > "Where payments
   go" (`payThrough`): Through the kitty (default; crew pay the kitty, it pays shoppers back) or
   Straight to the cook (rows read "Mike pays Tina", kitty untouched). Settlements carry `tourId`;
-  dues paid add a contribution. Me and Settle Up tell each person who to pay. Top: kitty overall plus this shift.
+  dues paid add a contribution. Me and Settle Up tell each person who to pay. A row whose amount
+  differs says why ("ate 3 of 5 meals", "amount changed by hand"). Leftover pennies rotate across
+  the shift's meals (`pennyStart`), so everyone ends within a cent. Top: kitty overall plus this shift.
   A toggle up top switches Current shift / Monthly dues (starts on the one that fits the settle
   mode); a Calendar button opens the shift calendar for another day. Current shift: every crew name with what they owe for this shift (logged meals plus receipts on
   open meals, split by plates); tap to change, saved as an `Adjustment` against the kitty.

@@ -3,7 +3,7 @@ import { ReceiptScan } from "../components/ReceiptScan";
 import { centsToInput, formatMoney, mealKindLabel, parseMoney } from "../lib/format";
 import { newId } from "../lib/ids";
 import { crewCheck, mainShopper, mealShares } from "../lib/ledger";
-import { addDays, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks } from "../lib/tour";
+import { addDays, mealEaters, pennyOrder, pennyStart, nextMeal, peopleHere, receiptsTotal, resolveCooks } from "../lib/tour";
 import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, Member, MemberId, Receipt } from "../lib/types";
@@ -59,7 +59,9 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
   const setAmount = shift.costMode === "set";
   const kittyPaysBack = (kittyPays || setAmount) && payer !== "kitty";
   const roundUp = !setAmount && shift.roundUp && payer !== "kitty" && !kittyPays;
-  const draft = { total, eaters, roundUp, setAmount, payer, receipts: fromReceipts ? receipts : undefined } as Pick<Meal, "total" | "eaters" | "roundUp" | "setAmount" | "payer" | "receipts">;
+  // Spread leftover pennies across the shift's meals instead of always the same people.
+  const pennyEaters = pennyOrder(eaters, pennyStart(shift, tour, mealId));
+  const draft = { total, eaters: pennyEaters, roundUp, setAmount, payer, receipts: fromReceipts ? receipts : undefined } as Pick<Meal, "total" | "eaters" | "roundUp" | "setAmount" | "payer" | "receipts">;
   const budget = setAmount ? shift.charges.filter((c) => c.tourId === tour.id).reduce((a, c) => a + c.amount, 0) : 0;
   const spent = setAmount ? shift.meals.filter((m) => m.tourId === tour.id).reduce((a, m) => a + m.total, 0) + total : 0;
   const { shares, extra } = canSave ? mealShares(draft, isCrew) : { shares: new Map<MemberId, number>(), extra: 0 };
@@ -94,7 +96,7 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
       payer,
       cook: vendored ? null : cook,
       vendored,
-      eaters,
+      eaters: pennyEaters,
       kittyReimbursed: kittyPaysBack,
       roundUp,
       ...(setAmount ? { setAmount: true } : {}),

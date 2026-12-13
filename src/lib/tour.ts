@@ -251,3 +251,25 @@ export function resplitReceipts(shift: Shift): Shift {
   });
   return changed ? { ...shift, tour: { ...t, meals } } : shift;
 }
+
+/**
+ * Leftover pennies go to the first eaters, so each meal of the shift starts where the last
+ * one's leftover pennies stopped. Over a shift that keeps everyone within a cent.
+ */
+export function pennyStart(shift: Shift, tour: Tour, mealId: string): number {
+  let start = 0;
+  for (const p of tour.meals) {
+    if (p.id === mealId) break;
+    const logged = p.mealId ? shift.meals.find((m) => m.id === p.mealId) : undefined;
+    const total = logged?.total ?? receiptsTotal(p);
+    const n = logged?.eaters.length ?? mealEaters(shift, tour, p).length;
+    if (n) start += total % n;
+  }
+  return start;
+}
+
+export function pennyOrder<T>(eaters: T[], start: number): T[] {
+  if (eaters.length < 2) return eaters.slice();
+  const k = ((start % eaters.length) + eaters.length) % eaters.length;
+  return [...eaters.slice(k), ...eaters.slice(0, k)];
+}

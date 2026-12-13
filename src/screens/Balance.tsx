@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { centsToInput, formatMoney, formatMonth, monthOf, parseMoney } from "../lib/format";
 import { duesPaid, guestDues, kittySummary, suggestTransfers } from "../lib/ledger";
-import { setOwed, shiftOwed, shiftSpent } from "../lib/balance";
+import { owedReasons, setOwed, shiftOwed, shiftSpent } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { go, usePageTitle } from "../lib/route";
 import { CalendarIcon } from "../components/icons";
@@ -136,6 +136,7 @@ function ShiftList() {
   const tour = shift.tour;
   if (!tour) return <div className="card" style={{ padding: 16 }}>Start the shift on Run Shift to see what people owe.</div>;
   const owed = shiftOwed(shift);
+  const why = owedReasons(shift);
   const totalOwed = [...owed.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
   const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
@@ -169,7 +170,7 @@ function ShiftList() {
           if (direct && v > 0) {
             const to = directPays.filter((t) => t.from === m.id);
             return to.map((t) => (
-              <PayRow key={m.id + t.to} name={`${m.name} pays ${memberName(shift, t.to).split(" ")[0]}`} amount={t.amount} paid={false}
+              <PayRow key={m.id + t.to} name={`${m.name} pays ${memberName(shift, t.to).split(" ")[0]}`} note={why.get(m.id)} amount={t.amount} paid={false}
                 onSave={(n) => updateShift((s) => setOwed(s, m.id, n, newId("adjust"), today))}
                 onPaid={() => updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from: m.id, to: t.to, amount: t.amount, tourId: tour.id }] }))}
                 onUndo={() => undo(m.id)} />
@@ -181,7 +182,7 @@ function ShiftList() {
           const p = pays(m.id);
           const paid = v === 0 && p.length > 0;
           return (
-            <PayRow key={m.id} name={m.name} amount={Math.abs(v)} owedBack={v < 0 || (paid && p[p.length - 1].to === m.id)}
+            <PayRow key={m.id} name={m.name} note={why.get(m.id)} amount={Math.abs(v)} owedBack={v < 0 || (paid && p[p.length - 1].to === m.id)}
               paid={paid} paidAmount={p.reduce((a, x) => a + x.amount, 0)}
               onSave={(n) => updateShift((s) => setOwed(s, m.id, v < 0 ? -n : n, newId("adjust"), today))}
               onPaid={() => markPaid(m.id, v)} onUndo={() => undo(m.id)} />
