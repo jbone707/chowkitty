@@ -54,7 +54,6 @@ export function Home() {
   const shiftCookId = shiftCook(shift, tour, next?.day ?? day);
   const pastByCook = shiftCookId ? shift.meals.filter((m) => m.cook === shiftCookId && !m.vendored).slice(0, 12) : [];
   const rollDue = next && tour.days[next.day].here === null;
-  const myDues = guestDues(shift).filter((d) => d.to === me);
   const allDone = !next;
 
   return (
@@ -71,12 +70,10 @@ export function Home() {
           <span className="small">Waiting for {shift.treasurerId === me ? "you" : memberName(shift, shift.treasurerId).split(" ")[0]} to confirm totals</span>
         </div>
       )}
-      {((mine !== 0 && (mine > 0 || shift.tour?.totalsConfirmed)) || myDues.length > 0) && (
+      {mine !== 0 && (mine > 0 || shift.tour?.totalsConfirmed) && (
         <div className="quiet-link" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", cursor: "default" }}>
           <span>
             {mine < 0 && shift.tour?.totalsConfirmed ? <>You owe <span className="num" style={{ color: "var(--red)", fontWeight: 700 }}>{formatMoney(mine)}</span>. {payWho}</> : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
-            {(mine > 0 || (mine < 0 && shift.tour?.totalsConfirmed)) && myDues.length > 0 ? " · " : ""}
-            {myDues.length > 0 && `${plural(myDues.length, "cover")} owe you`}
             {mine < 0 && shift.tour?.totalsConfirmed && carriedLine}
           </span>
         </div>
