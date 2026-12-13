@@ -139,3 +139,4 @@ wrap-up. Say "pays them back", not "reimburse", on screen.
 - Me tab rotation line also gives a projected date ("about Jan 18"): one cook per shift, shifts spaced like the last two (default every 6th day).
 - Me rotation list (James, 2026-12-13): tap a person to see the meals they cooked before, newest first, with hearts.
 - Me (James, 2026-12-13): "Past meals by [cook]" sits right under the next-meal card with the I'm cooking button, for whoever is up to cook even before they're confirmed.
+- This Month (James, 2026-12-13): "Who owes, all shifts" lists everyone who owes (off-shift people and regulars), even if they're on This Shift too. Mark paid there clears earlier shifts first, then this shift, so both tabs agree.

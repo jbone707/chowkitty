@@ -369,7 +369,7 @@ function monthDues(shift: ReturnType<typeof useStore>["shift"], today: string) {
   const coverIds = [...new Set(shift.tour ? shift.tour.days.flatMap((d) => d.covers.map((c) => c.id)) : [])];
   const coverAmount = (id: MemberId) => shift.amountOverrides?.[`${tourId}|${id}`] ?? shift.coverPrice;
   const coverPaid = (id: MemberId) => shift.settlements.find((x) => x.tourId === tourId && x.from === id && x.to === "kitty");
-  const earlier = [...priorOwed(shift).values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
+  const earlier = [...totalOwed(shift).values()].filter((v) => v > 0).reduce((a, v) => a + v, 0) + coverTabs(shift).reduce((a, t) => a + t.amount, 0);
   const owedTotal = earlier + unpaid.reduce((a, m) => a + amountFor(m.id), 0) + coverIds.filter((id) => !coverPaid(id)).reduce((a, id) => a + coverAmount(id), 0);
   return { month, paid, amountFor, coverIds, coverAmount, coverPaid, tourId, owedTotal };
 }
@@ -382,7 +382,7 @@ function MonthTop() {
     <div>
       <div className="eyebrow">Owed for {formatMonth(month).split(" ")[0]}</div>
       <div className="big num" style={{ fontSize: 26, color: owedTotal ? "var(--red)" : undefined }}>{formatMoney(owedTotal)}</div>
-      <div className="small">earlier shifts and dues</div>
+      <div className="small">meals and dues</div>
     </div>
   );
 }
@@ -395,33 +395,58 @@ function MonthList() {
   const [order] = useState(() => [...shift.members].sort((a, b) => Number(paid.has(a.id)) - Number(paid.has(b.id))).map((m) => m.id));
   const ordered = stableOrder(shift.members, order);
   const dues = (id: MemberId) => shift.contributions.find((c) => c.kind === "dues" && c.month === month && c.memberId === id);
-  // Earlier shifts: regulars don't pay every shift, so what's left from shifts before this one
-  // shows here to mark paid (James, 2026-12-13). This shift's amounts are on This Shift.
+  // Everyone who owes, this shift and earlier ones (James, 2026-12-13), even if they're on This Shift too.
+  // Marking paid here clears the oldest first: earlier shifts, then this shift, so both tabs agree.
   const isCrew = crewCheck(shift);
   const prior = priorOwed(shift);
+  const totals = totalOwed(shift);
+  const tabs = coverTabs(shift);
+  const tour = shift.tour;
   const ate = (id: MemberId) => shift.meals.filter((m) => monthOf(m.date) === month && !m.kittyReimbursed && m.payer !== "kitty")
     .reduce((a, m) => a + (mealShares(m, isCrew).shares.get(id) ?? 0), 0);
   const paidIn = (id: MemberId) => shift.settlements.filter((x) => x.from === id && monthOf(x.date) === month).reduce((a, x) => a + x.amount, 0);
   const tabId = `tab:${month}`;
-  const [tabOrder] = useState(() => [...shift.members].sort((a, b) => (prior.get(b.id) ?? 0) - (prior.get(a.id) ?? 0)).map((m) => m.id));
-  const tabPay = (from: MemberId, to: MemberId, amount: Cents) =>
-    updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from, to, amount, tourId: tabId }] }));
-  const tabUndo = (id: MemberId) => updateShift((s) => {
-    const last = [...s.settlements].reverse().find((x) => x.tourId === tabId && (x.from === id || x.to === id));
-    return last ? { ...s, settlements: s.settlements.filter((x) => x !== last) } : s;
+  const [tabOrder] = useState(() => [...shift.members].sort((a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0)).map((m) => m.id));
+  const payAll = (id: MemberId, v: Cents) => updateShift((s) => {
+    const batch = newId("pay");
+    const back = v < 0;
+    const amt = Math.abs(v);
+    const old = Math.min(amt, Math.max(0, back ? -(prior.get(id) ?? 0) : prior.get(id) ?? 0));
+    const parts = [{ amount: old, tourId: tabId }, { amount: amt - old, tourId: tour?.id ?? tabId }].filter((x) => x.amount > 0);
+    return { ...s, settlements: [...s.settlements, ...parts.map((x, i) => ({ id: `${batch}~${i}`, date: today, from: back ? "kitty" : id, to: back ? id : "kitty", amount: x.amount, tourId: x.tourId }))] };
+  });
+  const mine = (id: MemberId) => shift.settlements.filter((x) => x.date === today && (x.tourId === tabId || (tour && x.tourId === tour.id)) && (x.from === id || x.to === id));
+  const undoAll = (id: MemberId) => updateShift((s) => {
+    const last = [...s.settlements].reverse().find((x) => (x.tourId === tabId || (tour && x.tourId === tour.id)) && (x.from === id || x.to === id));
+    if (!last) return s;
+    const batchOf = (x: { id: string }) => x.id.split("~")[0];
+    return { ...s, settlements: s.settlements.filter((x) => (last.id.includes("~") ? batchOf(x) !== batchOf(last) : x !== last)) };
+  });
+  const payDues = (dues: { mealId: string; from: MemberId; to: string; amount: Cents }[]) => updateShift((s) => {
+    const batch = newId("pay");
+    return { ...s, settlements: [...s.settlements, ...dues.map((d, i) => ({ id: `${batch}~${i}`, date: today, from: d.from, to: d.to, amount: d.amount, mealId: d.mealId }))] };
   });
   return (
     <section aria-labelledby="mon-h" className="stack" style={{ gap: 8 }}>
-      <h2 className="eyebrow" style={{ margin: 0 }}>Unpaid from earlier shifts</h2>
+      <h2 className="eyebrow" style={{ margin: 0 }}>Who owes, all shifts</h2>
       <div className="list">
+        {tabs.map((t) => {
+          const nowAmt = tour ? t.dues.filter((d) => d.date >= tour.start).reduce((a, d) => a + d.amount, 0) : 0;
+          return (
+            <PayRow key={t.from + t.to} visitor={`Not on ${shift.name}`} name={memberName(shift, t.from)} amount={t.amount} paid={false}
+              note={`This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · since ${t.since === today ? "today" : formatDate(t.since, today)}`}
+              onPaid={() => payDues(t.dues)} onUndo={() => undefined} />
+          );
+        })}
         {stableOrder(shift.members, tabOrder).map((m) => {
-          const v = prior.get(m.id) ?? 0;
-          const settled = shift.settlements.filter((x) => x.tourId === tabId && (x.from === m.id || x.to === m.id));
+          const v = totals.get(m.id) ?? 0;
+          const here = v - (prior.get(m.id) ?? 0);
+          const done = mine(m.id);
           return (
             <PayRow key={m.id} name={m.name} amount={Math.abs(v)} owedBack={v < 0}
-              paid={v === 0 && settled.length > 0} paidAmount={settled.reduce((a, x) => a + x.amount, 0)}
-              note={`Ate ${formatMoney(ate(m.id))} · paid ${formatMoney(paidIn(m.id))} in ${formatMonth(month).split(" ")[0]}`}
-              onPaid={() => (v > 0 ? tabPay(m.id, "kitty", v) : tabPay("kitty", m.id, -v))} onUndo={() => tabUndo(m.id)} />
+              paid={v === 0 && done.length > 0} paidAmount={done.reduce((a, x) => a + x.amount, 0)}
+              note={`${here ? `This shift ${here > 0 ? formatSigned(-here) : "+" + formatMoney(here)} · ` : ""}ate ${formatMoney(ate(m.id))}, paid ${formatMoney(paidIn(m.id))} in ${formatMonth(month).split(" ")[0]}`}
+              onPaid={() => payAll(m.id, v)} onUndo={() => undoAll(m.id)} />
           );
         })}
       </div>
