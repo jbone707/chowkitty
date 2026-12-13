@@ -4,6 +4,7 @@ import { duesPaid, guestDues, kittySummary } from "../lib/ledger";
 import { setOwed, shiftOwed, shiftSpent } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { go, usePageTitle } from "../lib/route";
+import { CalendarIcon } from "../components/icons";
 import { memberName, useStore } from "../lib/store";
 import type { MemberId } from "../lib/types";
 
@@ -14,7 +15,8 @@ export function Balance() {
   const { shift, isTreasurer, updateShift } = useStore();
   usePageTitle("Balance");
   const tour = shift.tour;
-  const monthly = shift.settleMode === "kitty";
+  // Two views by a toggle up top; it starts on whichever fits how this shift settles up.
+  const [monthly, setMonthly] = useState(shift.settleMode === "kitty");
   const kitty = kittySummary(shift).balance;
 
   if (!isTreasurer) {
@@ -31,7 +33,18 @@ export function Balance() {
 
   return (
     <div className="stack-lg">
-      <h1>Balance</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <h1>Balance</h1>
+        <button type="button" className="link-btn" onClick={() => go("calendar")} aria-label="Calendar: see another shift"
+          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, minHeight: 44, fontSize: 12, padding: "4px 6px" }}>
+          <CalendarIcon />
+          Calendar
+        </button>
+      </div>
+      <div className="seg" role="tablist" aria-label="Which balance">
+        <button type="button" role="tab" aria-selected={!monthly} aria-pressed={!monthly} onClick={() => setMonthly(false)}>Current shift</button>
+        <button type="button" role="tab" aria-selected={monthly} aria-pressed={monthly} onClick={() => setMonthly(true)}>Monthly dues</button>
+      </div>
 
       <section className="card" style={{ padding: 16, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }} aria-label="Balances">
         <div>

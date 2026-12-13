@@ -75,9 +75,10 @@ Each shift at each station has its own kitty and one treasurer.
   The treasurer confirms on Balance; changing an amount clears it.
 - **Balance tab (treasurer)** (2026-12-13, James). Tabs for treasurers: Me, Run Shift, Balance,
   More (Settle Up is a link from Balance; crew keep Settle Up). Top: kitty overall plus this shift.
-  Pay-per-shift: every crew name with what they owe for this shift (logged meals plus receipts on
+  A toggle up top switches Current shift / Monthly dues (starts on the one that fits the settle
+  mode); a Calendar button opens the shift calendar for another day. Current shift: every crew name with what they owe for this shift (logged meals plus receipts on
   open meals, split by plates); tap to change, saved as an `Adjustment` against the kitty.
-  Kitty-pays shifts (monthly): owed for the month vs the kitty, then each person's dues, and
+  Monthly dues: owed for the month vs the kitty, then each person's dues, and
   overtime/trades at the cover rate. Logic in `src/lib/balance.ts`.
 - **Me tab first, same for everyone** (2026-12-13, James). Crew tabs: Me, Settle Up, More. `#` is Me for everyone; Run Shift is `#run`. "Waiting for [that shift's
   treasurer's first name] to confirm totals", from `treasurerId`, never hard-coded.
