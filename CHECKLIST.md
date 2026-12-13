@@ -7,11 +7,14 @@ dues or chip-ins, house costs, cook rotation, wrap-up), receipts read with Claud
 site, and `npm run verify` is green on the merged commit.
 
 Left: deploy to Vercel with the API key (James), check receipt reading on a real receipt.
-Parked: shared crew accounts and invites, Stripe, chowkitty.com hookup (v2).
+Parked: Stripe, chowkitty.com hookup (v2).
 
 ## Items
 
 1. [x] v1 scaffold, six screens, money math with tests (2026-12-12, PR from `v1-app`).
 2. [~] Receipt reading with Claude: built and unit tested; needs the key in Vercel and one real receipt.
 3. [ ] Deploy: Vercel project on this repo, `ANTHROPIC_API_KEY` set, staging and production URLs.
-4. [ ] Shared crew accounts: sign-in, one shift's books shared across phones, invite link.
+4. [~] Shared crew accounts: sign-in, one shift's books shared across phones, invite link.
+   2026-12-13: Supabase project made, 0001 applied and checked, app built (PR from
+   `claude/project-thread-n9idl3`). Left: two-phone walk on the preview; Resend on chowkitty.com
+   so invites reach people outside the Supabase team.
