@@ -90,7 +90,9 @@ Each shift at each station has its own kitty and one treasurer.
   insert whose hash covers the file above the marker (`npm run migration-hash -- --write` after an
   edit) and a grant assertion block. James runs them in the Supabase SQL editor. 0001, 0002 and 0003 ran
   2026-12-13 and were checked read-only (ledger hashes df22caf1d4b4, fa32d2eab796, c052ea6c0b83; row security on,
-  anon has nothing). 0002's first run stopped on a shift typed before the list ("5" / "A") and kept
+  anon has nothing). 0004 ran 2026-12-13 at James's go-ahead ("setup all of those things"), loaded from
+  GitHub at 237656c with a sha256 check, and was checked read-only (ledger hash 351861304b8d; push_subscriptions
+  row security on, app role can't read it, anon can't call push_targets). 0002's first run stopped on a shift typed before the list ("5" / "A") and kept
   nothing; the file now converts such rows first. Check existing rows before adding a constraint.
 - **Receipt reading is checked by a person before saving** (2026-12-13, James). The model fills in
   store, date, items and total; the shopper can fix the total before saving. Model text is cleaned of
