@@ -19,6 +19,21 @@ export interface Member {
   role: string;
   /** Who this is in the department's list of people, when picked from it or invited. */
   personId?: string;
+  /** How this person likes to get paid (2026-12-13, James: pay with "a link of the users choice"). */
+  pay?: PayHandles;
+}
+
+/** Free person-to-person apps Chowkitty opens with the payment filled in. Chowkitty never holds money. */
+export type PayApp = "venmo" | "cashapp" | "paypal" | "zelle";
+
+/** One person's usernames on the pay apps, and the one they'd rather get paid on. */
+export interface PayHandles {
+  venmo?: string;
+  cashapp?: string;
+  paypal?: string;
+  /** Zelle has no payment link: a phone number or email the payer copies. */
+  zelle?: string;
+  prefer?: PayApp;
 }
 
 export interface LineItem {
@@ -181,6 +196,20 @@ export interface Settlement {
   mealId?: string;
   /** Marked paid on the Balance tab for this shift. */
   tourId?: string;
+  /**
+   * The payer said "I paid" in the app. It counts right away; the person paid (the treasurer
+   * for the kitty) confirms they got it. Unconfirmed ones show on the month-end check.
+   */
+  claim?: { at: string; app?: PayApp; confirmed?: boolean; confirmedAt?: string };
+}
+
+/** Someone said they paid, and the person they paid said they didn't get it. Shown on the month-end check. */
+export interface Dispute {
+  id: string;
+  date: CalendarDate;
+  from: MemberId;
+  to: MemberId;
+  amount: Cents;
 }
 
 /** Money a member put into the kitty: monthly dues or a chip-in. */
@@ -265,6 +294,10 @@ export interface Shift {
   /** Cover people and guest cooks. Not crew: no rotation, no dues. */
   guests: Member[];
   settlements: Settlement[];
+  /** "I paid" claims the person paid said they never got. */
+  disputes?: Dispute[];
+  /** Last pay reminder the treasurer sent each person, so the check can say "Reminded today". */
+  nudges?: Record<MemberId, string>;
   contributions: Contribution[];
 }
 
