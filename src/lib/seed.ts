@@ -1,4 +1,5 @@
 import { monthOf } from "./format";
+import { startTour } from "./tour";
 import type { AppData, CalendarDate, Contribution, Meal, Member, MemberId, Shift } from "./types";
 
 // Fictional demo crew. Every name here is made up.
@@ -56,7 +57,7 @@ export function demoData(today: CalendarDate): AppData {
   // A meal every third day (one shift's rotation), from Jan 1 up to today.
   let rot: MemberId[] = ids.slice();
   let n = 0;
-  for (let d = jan1; d <= today; d = addDays(d, 3)) {
+  for (let d = jan1; d < today; d = addDays(d, 3)) {
     // About one meal in ten is vendored: bought at a restaurant, nobody's turn.
     const vendored = r() < 0.1;
     // Usually the rotation holds; sometimes someone trades a shift.
@@ -69,6 +70,7 @@ export function demoData(today: CalendarDate): AppData {
     meals.push({
       id: "seed_meal_" + n++,
       date: d,
+      kind: "dinner",
       title: vendored ? pick(r, RESTAURANTS) : pick(r, DISHES),
       total,
       payer: kittyCard ? "kitty" : cook && r() < 0.7 ? cook : pick(r, ids),
@@ -106,22 +108,23 @@ export function demoData(today: CalendarDate): AppData {
     coTreasurers: [],
     funding: "dues",
     monthlyDues: 2000,
-    reimburse: "kitty",
+    settleMode: "tab",
+    tabEvery: "shift",
+    plan: [["lunch", "dinner"], ["breakfast", "lunch", "dinner"]],
+    tour: null,
     crewSeesKitty: false,
     roundUp: false,
     openingBalance: 61240,
     members: CREW,
     rotation: rot,
     meals: meals.reverse(),
-    openMeals: [],
     guests: [],
     settlements: [],
     contributions,
-    expenses: [
-      { id: "seed_exp_1", date: addDays(today, -4), title: "Coffee and creamer", amount: 3860 },
-      { id: "seed_exp_2", date: addDays(today, -10), title: "Dish soap, foil, spices", amount: 2715 },
-    ],
   };
 
-  return { version: 1, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
+  // The demo starts on day 1 of a 48, before roll call.
+  cShift.tour = startTour(cShift, today, "seed_tour");
+
+  return { version: 2, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
 }

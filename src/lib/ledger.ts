@@ -1,5 +1,5 @@
 import { monthOf } from "./format";
-import type { CalendarMonth, Cents, Meal, MemberId, Shift } from "./types";
+import type { CalendarMonth, Cents, Meal, MemberId, Payer, Shift } from "./types";
 
 /**
  * Split a total into equal shares, in whole cents. Leftover pennies go to the
@@ -25,13 +25,21 @@ export function roundUpToDollar(c: Cents): Cents {
 /**
  * What each eater owes for a meal, and any round-up extra that goes to the kitty.
  * Without round-up, shares add up exactly to the total and extra is 0.
+ * Pass isCrew to leave non-crew shares exact: round-up is a crew thing.
  */
-export function mealShares(meal: Pick<Meal, "total" | "eaters" | "roundUp">): { shares: Map<MemberId, Cents>; extra: Cents } {
+export function mealShares(
+  meal: Pick<Meal, "total" | "eaters" | "roundUp">,
+  isCrew: (id: MemberId) => boolean = () => true,
+): { shares: Map<MemberId, Cents>; extra: Cents } {
   const exact = splitShares(meal.total, meal.eaters);
   if (!meal.roundUp) return { shares: exact, extra: 0 };
   const shares = new Map<MemberId, Cents>();
-  for (const [id, v] of exact) shares.set(id, roundUpToDollar(v));
-  const extra = [...shares.values()].reduce((a, b) => a + b, 0) - meal.total;
+  let extra = 0;
+  for (const [id, v] of exact) {
+    const r = isCrew(id) ? roundUpToDollar(v) : v;
+    shares.set(id, r);
+    extra += r - v;
+  }
   return { shares, extra };
 }
 
@@ -45,26 +53,80 @@ export function paidFromKitty(meal: Meal): boolean {
   return meal.payer === "kitty" || meal.kittyReimbursed;
 }
 
+export const crewCheck = (shift: Shift) => {
+  const ids = new Set(shift.members.map((m) => m.id));
+  return (id: MemberId) => ids.has(id);
+};
+
+/** Who gets non-crew money for a meal: the kitty card, or whoever paid the most at the store. */
+export function mainShopper(meal: Meal): Payer {
+  if (meal.payer === "kitty") return "kitty";
+  if (!meal.receipts?.length) return meal.payer;
+  return [...meal.receipts].sort((a, b) => b.amount - a.amount)[0].by;
+}
+
+export interface Due {
+  mealId: string;
+  date: string;
+  from: MemberId;
+  to: Payer;
+  amount: Cents;
+}
+
 /**
- * Each member's net position between crew members. Positive means the crew
- * owes them; negative means they owe. Kitty meals do not create debts.
+ * Non-crew (covers, trades, guests) pay their share the same day, straight to
+ * whoever paid for the food. Never netted, never on the tab. Paid ones drop off.
+ */
+export function guestDues(shift: Shift): Due[] {
+  const isCrew = crewCheck(shift);
+  const paid = new Set(shift.settlements.filter((s) => s.mealId && !isCrew(s.from)).map((s) => s.mealId + "|" + s.from));
+  const out: Due[] = [];
+  for (const meal of shift.meals) {
+    const { shares } = mealShares(meal, isCrew);
+    for (const [id, amount] of shares) {
+      if (isCrew(id) || paid.has(meal.id + "|" + id)) continue;
+      out.push({ mealId: meal.id, date: meal.date, from: id, to: mainShopper(meal), amount });
+    }
+  }
+  return out;
+}
+
+/** Sum of non-crew shares on a meal: that part never touches the kitty or the tab. */
+function guestTotal(meal: Meal, isCrew: (id: MemberId) => boolean): Cents {
+  let t = 0;
+  for (const [id, v] of mealShares(meal, isCrew).shares) if (!isCrew(id)) t += v;
+  return t;
+}
+
+/** Crew-only position from one meal: shoppers are owed, crew eaters owe. */
+export function mealNet(meal: Meal, isCrew: (id: MemberId) => boolean): Map<MemberId, Cents> {
+  const net = new Map<MemberId, Cents>();
+  const add = (id: MemberId, v: Cents) => net.set(id, (net.get(id) ?? 0) + v);
+  if (paidFromKitty(meal)) return net;
+  const { shares, extra } = mealShares(meal, isCrew);
+  // Each shopper gets back what their own receipt cost.
+  if (meal.receipts?.length) for (const r of meal.receipts) add(r.by, r.amount);
+  else add(meal.payer, meal.total);
+  // Non-crew money goes straight to the main shopper, so the crew owes that much less.
+  add(mainShopper(meal), -guestTotal(meal, isCrew));
+  for (const [id, share] of shares) if (isCrew(id)) add(id, -share);
+  if (extra) add("kitty", extra);
+  return net;
+}
+
+/**
+ * Each crew member's net position. Positive means the crew owes them; negative
+ * means they owe. Kitty meals and non-crew money create no crew debts.
  * Round-up extra is owed to "kitty", which appears as a key only when non-zero.
  */
 export function netBalances(shift: Shift): Map<MemberId, Cents> {
+  const isCrew = crewCheck(shift);
   const net = new Map<MemberId, Cents>();
   const add = (id: MemberId, v: Cents) => net.set(id, (net.get(id) ?? 0) + v);
   for (const m of shift.members) net.set(m.id, 0);
-
-  for (const meal of shift.meals) {
-    if (paidFromKitty(meal) || meal.payer === "kitty") continue;
-    const { shares, extra } = mealShares(meal);
-    // Each shopper gets back what their own receipt cost.
-    if (meal.receipts?.length) for (const r of meal.receipts) add(r.by, r.amount);
-    else add(meal.payer, meal.total);
-    for (const [id, share] of shares) add(id, -share);
-    if (extra) add("kitty", extra);
-  }
+  for (const meal of shift.meals) for (const [id, v] of mealNet(meal, isCrew)) add(id, v);
   for (const s of shift.settlements) {
+    if (!isCrew(s.from)) continue;
     add(s.from, s.amount);
     add(s.to, -s.amount);
   }
@@ -107,19 +169,18 @@ export interface KittySummary {
   balance: Cents;
   moneyIn: Cents;
   mealsOut: Cents;
-  expensesOut: Cents;
 }
 
 export function kittySummary(shift: Shift): KittySummary {
   const roundUps = shift.settlements.filter((s) => s.to === "kitty").reduce((a, s) => a + s.amount, 0);
   const moneyIn = shift.contributions.reduce((a, c) => a + c.amount, 0) + roundUps;
-  const mealsOut = shift.meals.filter(paidFromKitty).reduce((a, m) => a + m.total, 0);
-  const expensesOut = shift.expenses.reduce((a, e) => a + e.amount, 0);
+  const isCrew = crewCheck(shift);
+  // When the kitty pays a shopper back, non-crew already paid the shopper their part.
+  const mealsOut = shift.meals.filter(paidFromKitty).reduce((a, m) => a + m.total - (m.payer === "kitty" ? 0 : guestTotal(m, isCrew)), 0);
   return {
-    balance: shift.openingBalance + moneyIn - mealsOut - expensesOut,
+    balance: shift.openingBalance + moneyIn - mealsOut,
     moneyIn,
     mealsOut,
-    expensesOut,
   };
 }
 
@@ -138,4 +199,19 @@ export function chipInsForMonth(shift: Shift, month: CalendarMonth): Map<MemberI
     out.set(c.memberId, (out.get(c.memberId) ?? 0) + c.amount);
   }
   return out;
+}
+
+/**
+ * "Pay the cook back" mode: what each crew eater still owes for one meal.
+ * Marked-paid settlements carry the meal's id.
+ */
+export function mealTransfers(shift: Shift, meal: Meal): Transfer[] {
+  const isCrew = crewCheck(shift);
+  const net = mealNet(meal, isCrew);
+  for (const s of shift.settlements) {
+    if (s.mealId !== meal.id || !isCrew(s.from)) continue;
+    net.set(s.from, (net.get(s.from) ?? 0) + s.amount);
+    net.set(s.to, (net.get(s.to) ?? 0) - s.amount);
+  }
+  return suggestTransfers(net);
 }

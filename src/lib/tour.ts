@@ -1,0 +1,60 @@
+import { afterCooked } from "./rotation";
+import type { CalendarDate, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
+
+// A "tour" is one shift on duty: a 24 or a 48. It holds the roll call for each
+// day and the planned meals, in order. Everything here is pure, for testing.
+
+export function addDays(date: CalendarDate, days: number): CalendarDate {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** A new shift from the treasurer's usual plan. Roll call comes first each day. */
+export function startTour(shift: Shift, start: CalendarDate, id: string): Tour {
+  const days: TourDay[] = shift.plan.map(() => ({ here: null, covers: [] }));
+  const meals: PlannedMeal[] = shift.plan.flatMap((kinds, day) =>
+    kinds.map((kind, i) => ({ id: `${id}_${day}_${i}`, day, kind, cook: null, receipts: [], status: "open" as const })),
+  );
+  return { id, start, days, meals };
+}
+
+export const dayDate = (tour: Tour, day: number): CalendarDate => addDays(tour.start, day);
+
+/** Who is eating and cooking on a day: regulars here plus covers. Before roll call, every regular. */
+export function peopleHere(shift: Shift, tour: Tour, day: number): MemberId[] {
+  const d = tour.days[day];
+  const regulars = d?.here ?? shift.members.map((m) => m.id);
+  return [...regulars, ...(d?.covers ?? []).map((c) => c.id)];
+}
+
+/** Is this a regular who is in the rotation? Covers and guest cooks are not. */
+export const inRotation = (shift: Shift, id: MemberId) => shift.rotation.includes(id);
+
+/**
+ * Who cooks each open meal. A picked cook wins. Otherwise it is the first person
+ * in the rotation who is here that day. A regular who is off keeps their place at
+ * the top, and a cover working for them is never asked. Earlier meals on the
+ * shift move their cooks down first, so the whole shift reads in order.
+ */
+export function resolveCooks(shift: Shift, tour: Tour): Map<string, MemberId | null> {
+  let rot = shift.rotation.slice();
+  const out = new Map<string, MemberId | null>();
+  for (const m of tour.meals) {
+    if (m.status !== "open") continue;
+    const here = new Set(peopleHere(shift, tour, m.day));
+    const cook = m.cook ?? rot.find((id) => here.has(id)) ?? null;
+    out.set(m.id, cook);
+    if (cook && !m.guestCook && rot.includes(cook)) rot = afterCooked(rot, cook);
+  }
+  return out;
+}
+
+/** The first meal that still needs something. */
+export const nextMeal = (tour: Tour): PlannedMeal | undefined => tour.meals.find((m) => m.status === "open");
+
+/** The day the shift is on: the day of the next open meal, or the last day. */
+export function currentDay(tour: Tour): number {
+  return nextMeal(tour)?.day ?? tour.days.length - 1;
+}
+
+export const receiptsTotal = (m: PlannedMeal) => m.receipts.reduce((a, r) => a + r.amount, 0);

@@ -6,17 +6,15 @@ import type { AppData, Shift } from "./types";
 
 // v1 keeps the books on this device only. Shared crew accounts are the next step.
 
-const KEY = "chowkitty:v1";
+// v2 (2026-12-13) follows a real shift; older v1 saves are replaced by the demo.
+const KEY = "chowkitty:v2";
 
 function load(): AppData {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const data = JSON.parse(raw) as AppData;
-      if (data.version === 1 && data.shifts.length) {
-        // Older saves predate the crew visibility settings: default them off.
-        return { ...data, shifts: data.shifts.map(({ crewSeesRotation: _old, ...s }: Shift & { crewSeesRotation?: boolean }) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false, roundUp: s.roundUp ?? false, coTreasurers: s.coTreasurers ?? [], openMeals: s.openMeals ?? [], guests: s.guests ?? [] })) };
-      }
+      if (data.version === 2 && data.shifts.length) return data;
     }
   } catch {
     // Unreadable data falls through to the demo.

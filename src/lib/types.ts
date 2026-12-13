@@ -38,6 +38,9 @@ export interface Meal {
   id: string;
   date: CalendarDate;
   kind?: MealKind;
+  /** The shift (tour) and day it belonged to, when logged from This Shift. */
+  tourId?: string;
+  day?: number;
   title: string;
   total: Cents;
   payer: Payer;
@@ -72,16 +75,42 @@ export interface ShopperReceipt {
   receipt: Receipt | null;
 }
 
-/**
- * A meal someone has said "I'm cooking" for, still collecting receipts.
- * The treasurer finishes it (who ate, save) and it becomes a Meal.
- */
-export interface OpenMeal {
+/** A meal on this shift's plan: who cooks, receipts so far, and where it stands. */
+export interface PlannedMeal {
   id: string;
-  date: CalendarDate;
+  /** 0 for day 1, 1 for day 2. */
+  day: number;
   kind: MealKind;
-  cook: MemberId;
+  /** Picked cook, or null to follow the rotation. */
+  cook: MemberId | null;
+  /** A rideout or someone's first day: cooks without touching the rotation. */
+  guestCook?: boolean;
   receipts: ShopperReceipt[];
+  /** What's for chow, set by the cook so the crew can see it ahead of time. */
+  menu?: string;
+  status: "open" | "skipped" | "done";
+  /** The logged Meal once the treasurer closes it out. */
+  mealId?: string;
+}
+
+/** Someone working overtime or a trade, maybe covering for a regular. */
+export interface Cover {
+  id: MemberId;
+  forId: MemberId | null;
+}
+
+export interface TourDay {
+  /** Regulars here today, or null until the roll call is done. */
+  here: MemberId[] | null;
+  covers: Cover[];
+}
+
+/** One shift on duty (a 24 or a 48): its days and its planned meals. */
+export interface Tour {
+  id: string;
+  start: CalendarDate;
+  days: TourDay[];
+  meals: PlannedMeal[];
 }
 
 /** A person-to-person payment made outside the app and marked paid here. */
@@ -92,6 +121,8 @@ export interface Settlement {
   /** A crew member, or "kitty" for round-up extra paid into the kitty. */
   to: MemberId;
   amount: Cents;
+  /** Set when paying the cook back for one meal. */
+  mealId?: string;
 }
 
 /** Money a member put into the kitty: monthly dues or a chip-in. */
@@ -105,14 +136,6 @@ export interface Contribution {
   month: CalendarMonth | null;
 }
 
-/** Money out of the kitty that is not a meal (coffee, soap, foil). */
-export interface Expense {
-  id: string;
-  date: CalendarDate;
-  title: string;
-  amount: Cents;
-}
-
 /** Someone the treasurer lets run the books too: a co-host (no end date) or a temp treasurer. */
 export interface CoTreasurer {
   memberId: MemberId;
@@ -121,7 +144,11 @@ export interface CoTreasurer {
 }
 
 export type FundingMode = "dues" | "chip-in";
-export type ReimburseMode = "kitty" | "eaters";
+/**
+ * How the shift pays for meals: eaters pay the cook back after each meal,
+ * a running tab settled later, or the kitty pays.
+ */
+export type SettleMode = "cook" | "tab" | "kitty";
 
 export interface Shift {
   id: string;
@@ -131,7 +158,13 @@ export interface Shift {
   coTreasurers: CoTreasurer[];
   funding: FundingMode;
   monthlyDues: Cents;
-  reimburse: ReimburseMode;
+  settleMode: SettleMode;
+  /** For a running tab: settle at the end of each shift or each month. */
+  tabEvery: "shift" | "month";
+  /** Usual meals for each day of a shift, e.g. [[lunch, dinner], [breakfast, lunch, dinner]]. */
+  plan: MealKind[][];
+  /** The shift on duty now, or null between shifts. */
+  tour: Tour | null;
   /** Treasurer's choice: can regular crew see the kitty balance? */
   crewSeesKitty: boolean;
   /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */
@@ -142,17 +175,14 @@ export interface Shift {
   /** Cook rotation: first is up next. */
   rotation: MemberId[];
   meals: Meal[];
-  /** Meals someone is cooking now, waiting for the treasurer. */
-  openMeals: OpenMeal[];
-  /** Fill-ins from other shifts who ate here. Not crew: no rotation, no dues. */
+  /** Cover people and guest cooks. Not crew: no rotation, no dues. */
   guests: Member[];
   settlements: Settlement[];
   contributions: Contribution[];
-  expenses: Expense[];
 }
 
 export interface AppData {
-  version: 1;
+  version: 2;
   /** The person using this device. */
   meId: MemberId;
   activeShiftId: string;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { kittySummary, mealShares, netBalances, splitShares, suggestTransfers } from "./ledger";
+import { guestDues, kittySummary, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
+import { resolveCooks, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { cookCounts, yearWrapUp } from "./wrapup";
@@ -9,9 +10,9 @@ import type { Meal, Shift } from "./types";
 function shift(meals: Meal[], extra: Partial<Shift> = {}): Shift {
   return {
     id: "s", station: "Station 1", name: "A Shift", treasurerId: "a", coTreasurers: [],
-    funding: "dues", monthlyDues: 2000, reimburse: "eaters", crewSeesKitty: false, roundUp: false, openingBalance: 10000, openMeals: [], guests: [],
+    funding: "dues", monthlyDues: 2000, settleMode: "tab", tabEvery: "shift", plan: [["dinner"]], tour: null, crewSeesKitty: false, roundUp: false, openingBalance: 10000, guests: [],
     members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), role: "" })),
-    rotation: ["a", "b", "c"], meals, settlements: [], contributions: [], expenses: [],
+    rotation: ["a", "b", "c"], meals, settlements: [], contributions: [],
     ...extra,
   };
 }
@@ -71,9 +72,8 @@ describe("kittySummary", () => {
   it("counts money in and out", () => {
     const s = shift([meal({ payer: "kitty", total: 4000 }), meal({ payer: "b", kittyReimbursed: true, total: 1500 })], {
       contributions: [{ id: "c1", date: "2026-12-01", memberId: "a", amount: 2000, kind: "dues", month: "2026-12" }],
-      expenses: [{ id: "e1", date: "2026-12-01", title: "Coffee", amount: 500 }],
     });
-    expect(kittySummary(s)).toEqual({ balance: 10000 + 2000 - 5500 - 500, moneyIn: 2000, mealsOut: 5500, expensesOut: 500 });
+    expect(kittySummary(s)).toEqual({ balance: 10000 + 2000 - 5500, moneyIn: 2000, mealsOut: 5500 });
   });
 });
 
@@ -193,10 +193,54 @@ describe("several receipts and fill-ins", () => {
     expect(net.get("b")).toBe(0);
     expect(net.get("c")).toBe(-1000);
   });
-  it("a fill-in owes their share and appears in transfers", () => {
-    const s = shift([meal({ total: 4000, eaters: ["a", "b", "c", "guest_x"] })], { guests: [{ id: "guest_x", name: "X", role: "Fill-in" }] });
+  it("non-crew pay the shopper the same day, outside the tab", () => {
+    const m = meal({ total: 4000, eaters: ["a", "b", "c", "guest_x"] });
+    const s = shift([m], { guests: [{ id: "guest_x", name: "X", role: "Cover" }] });
     const net = netBalances(s);
-    expect(net.get("guest_x")).toBe(-1000);
-    expect(suggestTransfers(net).some((t) => t.from === "guest_x" && t.to === "a")).toBe(true);
+    expect(net.has("guest_x")).toBe(false);
+    expect(net.get("a")).toBe(2000);
+    expect(guestDues(s)).toEqual([{ mealId: m.id, date: m.date, from: "guest_x", to: "a", amount: 1000 }]);
+    const paid = { ...s, settlements: [{ id: "p", date: m.date, from: "guest_x", to: "a", amount: 1000, mealId: m.id }] };
+    expect(guestDues(paid)).toEqual([]);
+    expect(netBalances(paid).get("a")).toBe(2000);
+  });
+  it("non-crew money cuts what the kitty pays back", () => {
+    const s = shift([meal({ total: 4000, payer: "a", kittyReimbursed: true, eaters: ["a", "b", "c", "guest_x"] })]);
+    expect(kittySummary(s).mealsOut).toBe(3000);
+    expect(guestDues(s)[0]).toMatchObject({ from: "guest_x", to: "a", amount: 1000 });
+  });
+  it("pay-the-cook mode lists what each eater owes for one meal", () => {
+    const m = meal({ total: 3000, payer: "a" });
+    const s = shift([m], { settleMode: "cook" });
+    expect(mealTransfers(s, m)).toEqual([{ from: "b", to: "a", amount: 1000 }, { from: "c", to: "a", amount: 1000 }]);
+    const paid = { ...s, settlements: [{ id: "p", date: m.date, from: "b", to: "a", amount: 1000, mealId: m.id }] };
+    expect(mealTransfers(paid, m)).toEqual([{ from: "c", to: "a", amount: 1000 }]);
+  });
+});
+
+describe("this shift", () => {
+  const base = () => shift([], { plan: [["lunch", "dinner"], ["dinner"]], rotation: ["a", "b", "c"] });
+  it("plans the shift's meals in order", () => {
+    const t = startTour(base(), "2026-12-12", "t");
+    expect(t.meals.map((m) => [m.day, m.kind])).toEqual([[0, "lunch"], [0, "dinner"], [1, "dinner"]]);
+  });
+  it("cooks follow the rotation through the shift", () => {
+    const s = base();
+    const t = startTour(s, "2026-12-12", "t");
+    expect([...resolveCooks(s, t).values()]).toEqual(["a", "b", "c"]);
+  });
+  it("a regular who is off stays on top; their cover is never asked", () => {
+    const s = base();
+    const t = startTour(s, "2026-12-12", "t");
+    t.days[0] = { here: ["b", "c"], covers: [{ id: "g", forId: "a" }] };
+    expect([...resolveCooks(s, t).values()]).toEqual(["b", "c", "a"]);
+  });
+  it("a volunteer or guest cook leaves the person whose turn it was on top", () => {
+    const s = base();
+    const t = startTour(s, "2026-12-12", "t");
+    t.meals[0].cook = "c";
+    t.meals[1].cook = "g";
+    t.meals[1].guestCook = true;
+    expect([...resolveCooks(s, t).values()]).toEqual(["c", "g", "a"]);
   });
 });
