@@ -110,6 +110,8 @@ export function Crew({ part }: { part: "people" | "preview" }) {
           </More>
         )}
 
+        {isMain && <Handoff />}
+
         {isMain && (
           <More label="Co-treasurers">
             <div className="stack" style={{ gap: 10 }}>
@@ -314,5 +316,65 @@ function Access({ id, name, main }: { id: string; name: string; main: boolean })
       )}
       {err && <div className="error" role="alert">{err}</div>}
     </div>
+  );
+}
+
+/**
+ * Hand the treasurer job to someone else (James, 2026-12-13: "we need a way to set up
+ * treasurers. not just the first to sign in"). Only the main treasurer sees it. On a shared
+ * shift, only people who've signed in can take it, so the books always have someone to run them.
+ */
+function Handoff() {
+  const { shift, data, updateShift } = useStore();
+  const cloud = useCloud();
+  const [who, setWho] = useState("");
+  const [sure, setSure] = useState(false);
+  const [done, setDone] = useState("");
+  const candidates = shift.members.filter((m) => m.id !== data.meId && (!cloud || cloud.joined.has(m.id)));
+
+  function handOver() {
+    const name = memberName(shift, who);
+    updateShift((s) => ({ ...s, treasurerId: who, coTreasurers: s.coTreasurers.filter((c) => c.memberId !== who) }));
+    setDone(name);
+    setSure(false);
+    setWho("");
+  }
+
+  return (
+    <More label="Make someone else treasurer">
+      <div className="stack" style={{ gap: 10 }}>
+        {done ? (
+          <div className="small" role="status">{done} is the treasurer now.</div>
+        ) : candidates.length === 0 ? (
+          <div className="small">
+            {cloud ? "Nobody else has signed in to this shift yet. Once they have, you can hand them the job here." : "Add someone to the crew first."}
+          </div>
+        ) : (
+          <div className="card form-card">
+            <div className="small">
+              The new treasurer runs the books for {shift.name}. You stay on the crew, and only they can hand the job back.
+            </div>
+            <div className="field">
+              <label htmlFor="ho-who">New treasurer</label>
+              <select id="ho-who" className="input" value={who} onChange={(e) => { setWho(e.target.value); setSure(false); }}>
+                <option value="">Pick someone</option>
+                {candidates.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </div>
+            {!sure ? (
+              <button type="button" className="btn" disabled={!who} onClick={() => setSure(true)}>Make treasurer</button>
+            ) : (
+              <div className="stack" style={{ gap: 8 }}>
+                <div className="small" style={{ fontWeight: 600 }}>Make {memberName(shift, who)} the treasurer? You'll lose treasurer access right away.</div>
+                <div className="row" style={{ gap: 8, justifyContent: "flex-start" }}>
+                  <button type="button" className="btn primary" onClick={handOver}>Yes, hand it over</button>
+                  <button type="button" className="btn ghost" onClick={() => setSure(false)}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </More>
   );
 }

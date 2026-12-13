@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAccount } from "../lib/account";
-import { NewPassword } from "./SignIn";
+import { NewPassword, ShiftPicker } from "./SignIn";
+import { friendly } from "../lib/cloud";
 import { usePageTitle } from "../lib/route";
 
 // More > Your account (shared crew accounts, 2026-12-13): who's signed in, which shift,
@@ -8,6 +9,23 @@ import { usePageTitle } from "../lib/route";
 export function AccountScreen() {
   const a = useAccount();
   const [pw, setPw] = useState<"closed" | "open" | "saved">("closed");
+  const [joining, setJoining] = useState(false);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const [leaveErr, setLeaveErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function leave(id: string) {
+    setBusy(true);
+    setLeaveErr("");
+    try {
+      await a.leave(id);
+      setLeaving(null);
+    } catch (e) {
+      setLeaveErr(friendly(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   usePageTitle(a.sample ? "Sign In" : "Your Account");
 
   if (a.sample) {
@@ -28,23 +46,42 @@ export function AccountScreen() {
         <h1>Your Account</h1>
         <p className="lede">Signed in as <strong>{a.email}</strong>.</p>
       </div>
-      {a.shifts.length > 1 && (
-        <section className="stack" style={{ gap: 8 }} aria-labelledby="your-shifts">
-          <h2 id="your-shifts" className="eyebrow" style={{ margin: 0 }}>Your shifts</h2>
-          <div className="list">
-            {a.shifts.map((s) => (
-              <div className="row" key={s.id} style={{ padding: "6px 8px 6px 14px" }}>
-                <div style={{ fontWeight: 500 }}>{s.station} · {s.name}</div>
+      <section className="stack" style={{ gap: 8 }} aria-labelledby="your-shifts">
+        <h2 id="your-shifts" className="eyebrow" style={{ margin: 0 }}>Your shifts</h2>
+        <div className="list">
+          {a.shifts.map((s) => (
+            <div key={s.id}>
+              <div className="row" style={{ padding: "6px 8px 6px 14px" }}>
+                <div style={{ fontWeight: 500, flex: 1 }}>{s.station} · {s.name}</div>
                 {s.id === a.shiftId ? (
-                  <span className="small" style={{ fontWeight: 600 }}>Open now</span>
+                  <span className="small" style={{ fontWeight: 600, marginRight: 8 }}>Open now</span>
                 ) : (
                   <button type="button" className="link-btn" onClick={() => a.switchShift(s.id)}>Open</button>
                 )}
+                <button type="button" className="link-btn muted" onClick={() => { setLeaving(s.id); setLeaveErr(""); }}>Leave</button>
               </div>
-            ))}
+              {leaving === s.id && (
+                <div className="stack" style={{ gap: 8, padding: "4px 14px 12px" }}>
+                  <div className="small" style={{ fontWeight: 600 }}>Leave {s.station} {s.name}? You won't see its books anymore. Its treasurer keeps your past meals.</div>
+                  {leaveErr && <div className="error">{leaveErr}</div>}
+                  <div className="row" style={{ gap: 8, justifyContent: "flex-start" }}>
+                    <button type="button" className="btn" disabled={busy} onClick={() => void leave(s.id)}>Yes, leave</button>
+                    <button type="button" className="btn ghost" onClick={() => setLeaving(null)}>Cancel</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        {joining ? (
+          <div className="card" style={{ padding: 16 }}>
+            <ShiftPicker skip={a.shifts.map((s) => `${s.station}|${s.name}`)} onDone={(id) => { setJoining(false); void a.joined(id); }} />
+            <button type="button" className="link-btn muted" style={{ marginTop: 8 }} onClick={() => setJoining(false)}>Cancel</button>
           </div>
-        </section>
-      )}
+        ) : (
+          <button type="button" className="btn ghost" onClick={() => setJoining(true)}>Join another station or shift</button>
+        )}
+      </section>
       {pw === "open" ? (
         <div className="card" style={{ padding: 16 }}>
           <NewPassword inFrame={false} onDone={() => setPw("saved")} />
