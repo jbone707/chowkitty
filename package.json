@@ -11,7 +11,9 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "copy-check": "node scripts/copy-check.mjs",
-    "verify": "npm run typecheck && npm run test && npm run copy-check && vite build"
+    "verify": "npm run typecheck && npm run test && npm run copy-check && npm run migration-hash && vite build",
+    "migration-hash": "node scripts/migration-hash.mjs",
+    "db-test": "bash scripts/db-test.sh"
   },
   "dependencies": {
     "react": "^19.3.1",
