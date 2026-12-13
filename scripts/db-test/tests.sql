@@ -154,7 +154,42 @@ select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb
 select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$$1 - 'station'$$), '22023', 'a save without a station is refused');
 select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{name}', '"A Shift"')$$), '22023', 'the shift can''t be renamed');
 
+-- ---------------------------------------------------------- people directory (0003)
+select t.as_user('tA');
+select t.ok((select count(*) from public.search_people('Bo')) = 1, 'shift A finds Bo from another station by name');
+select t.ok((select home from public.search_people('bo')) = 'Station 11 B Shift', 'search shows home station and shift');
+select t.ok((select count(*) from public.search_people('E')) = 0, 'one letter finds nothing');
+select t.ok((select count(*) from public.search_people('%')) = 0, 'a wildcard is not a wildcard');
+select t.ok((select count(*) from public.search_people('Tess')) = 1, 'people already signed in are in the list');
+select t.refused($$select * from public.people$$, '42501', 'the people table itself is not readable');
+select t.refused($$select * from public.person_invites$$, '42501', 'general invites are not readable');
+select set_config('t.pinv', public.invite_person(current_setting('t.a')::uuid, '  Gus H. '), false);
+select t.ok((select person_name = 'Gus H.' and from_shift = 'Station 7 C Shift' and status = 'ok' from public.person_invite_info(current_setting('t.pinv'))), 'general invite says who it is for');
+select t.ok((select count(*) from public.search_people('gus')) = 1, 'someone invited shows up in search before they join');
+select t.refused(format('select public.invite_person(%L, '''')', current_setting('t.a')), '22023', 'a general invite needs a name');
+select t.as_user('tB');
+select t.refused(format('select public.invite_person(%L, ''Zed'')', current_setting('t.a')), '42501', 'another shift''s treasurer cannot invite from shift A');
+select t.as_user('x');
+select t.ok((select count(*) from public.search_people('Bo')) = 0, 'someone on no shift finds nobody');
+select public.accept_person_invite(current_setting('t.pinv'));
+select t.ok((select count(*) from public.search_people('Bo')) = 1, 'after joining the department they can search');
+select t.ok((select count(*) from public.shifts) = 0, 'a general invite gives no shift''s books');
+select t.ok((select status = 'used' from public.person_invite_info(current_setting('t.pinv'))), 'the general invite is used up');
+select public.accept_person_invite(current_setting('t.pinv')); -- taking it twice is harmless
+select t.as_user('tB');
+select t.refused(format('select public.accept_person_invite(%L)', current_setting('t.pinv')), '22023', 'someone else cannot use a used general invite');
+select t.refused($$select public.accept_person_invite('nope')$$, 'P0002', 'a made-up general invite is refused');
+reset role;
+select t.ok((select user_id = '00000000-0000-0000-0000-0000000000ff' from public.people where name = 'Gus H.'), 'the name in the list is now theirs');
+set role anon;
+select t.as_user('');
+select t.refused($$select * from public.search_people('Bo')$$, '42501', 'signed-out phones cannot search');
+select t.ok((select person_name = 'Gus H.' from public.person_invite_info(current_setting('t.pinv'))), 'the sign-in screen can read a general invite');
+set role authenticated;
+select t.as_user('cA');
+select t.refused(format('select public.invite_person(%L, ''Zed'')', current_setting('t.a')), '42501', 'crew cannot send a general invite');
+
 reset role;
 select t.refused($$update public.shifts set station = 'Stn 7' where station = 'Station 7'$$, '23514', 'the table itself refuses a station not named Station N');
-select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 2, 'both ledger rows recorded with a hash');
+select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 3, 'all three ledger rows recorded with a hash');
 \echo 'all database checks passed'
