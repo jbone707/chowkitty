@@ -41,18 +41,26 @@ Each shift at each station has its own kitty and one treasurer.
   Until accounts exist, Crew > "Try another view" switches which person this phone is.
 - **Only treasurers log meals** (2026-12-13, James: "so people dont randomly just mess with it").
   Log a Meal (and any future edit or delete of meals) is for the treasurer and active co-treasurers.
-  Crew get no Log a Meal button; their main button is "Pay back $X" when they owe. `#log` shows
-  crew a short "Only the treasurer logs meals" page.
+  Crew add receipts; only the treasurer closes a meal out. `#close` shows crew a short note.
 - **Everyone sees the full cook rotation** (2026-12-13, James: "crew needs to see the full cooking
   rotation too"). Read-only for crew, with times cooked. The old `crewSeesRotation` setting is gone;
   only treasurers can Skip or Make next.
-- **"I'm cooking", receipts, meal types, fill-ins** (2026-12-13, James). Anyone taps "I'm cooking"
-  and picks Breakfast, Lunch or Dinner: that opens a meal for today and moves them to the bottom of
-  the rotation. Anyone adds receipts to an open meal (#receipt); each receipt adds to the total and
-  its shopper is paid back for that receipt alone. One receipt belongs to one meal. The treasurer
-  finishes the oldest open meal (who ate, save) or drops it. Each meal of each day is separate with
-  its own cook and who ate, so a 48 or a lunch-only fill-in just works. Fill-ins from other shifts
-  are added by name on a meal (`shift.guests`): they owe their share but are not crew.
+- **Follow a real shift** (2026-12-13, James: v1 felt "just ok, not intuitive"). Home is This Shift:
+  the shift's planned meals in order (from Settings > Usual meals), the next one on top with one
+  button. Each day starts with a roll call (treasurer): regulars pre-checked, covers (overtime,
+  trades) added by name, optionally covering for a regular. The cook is the first person in the
+  rotation who is here; a regular who is off stays on top and their cover is never asked. A
+  volunteer moves down; a guest cook (rideout, first day) or a cover never touches the rotation.
+  The cook is the shopper; anyone adds a "picked something up" receipt. The cook can add the menu;
+  crew can heart past meals and ask that cook for one. The treasurer closes out each meal.
+- **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their
+  set amount) straight to whoever bought the food, whatever the settle mode. Never on the tab.
+- **Money rules are per-shift treasurer settings** (2026-12-13, James: "all stations do it
+  different"). Settle mode: pay the cook after each meal, running tab (shift or month), or kitty
+  pays. Cost mode: split the receipts, or a set amount per shift (crew rate and a higher cover
+  rate; part of a shift: by days worked or full; treasurer can type any one person's amount).
+  Under a set amount the kitty pays for the food, covers overage and keeps what's under.
+  Settings live behind More and are never part of the daily flow. The kitty pays for meals only.
 - **Cook rotation** (2026-12-12, James). The treasurer can pick anyone out of order (Make next);
   logging a meal moves only that cook to the bottom. Each name shows times cooked this year.
   A **vendored** meal (bought at a restaurant) is nobody's turn and leaves the rotation alone.

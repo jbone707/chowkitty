@@ -109,6 +109,11 @@ export function demoData(today: CalendarDate): AppData {
     funding: "dues",
     monthlyDues: 2000,
     settleMode: "tab",
+    costMode: "split",
+    setPrice: 2500,
+    coverPrice: 3000,
+    partShift: "by-day",
+    charges: [],
     tabEvery: "shift",
     plan: [["lunch", "dinner"], ["breakfast", "lunch", "dinner"]],
     tour: null,
@@ -119,9 +124,15 @@ export function demoData(today: CalendarDate): AppData {
     rotation: rot,
     meals: meals.reverse(),
     guests: [],
+    favorites: [],
     settlements: [],
     contributions,
   };
+
+  // James liked a few things Tina and Mike cooked, so the favorites show up.
+  for (const cook of ["tina", "mike"]) {
+    for (const m of cShift.meals.filter((x) => x.cook === cook).slice(0, 2)) cShift.favorites.push({ by: "james", mealId: m.id });
+  }
 
   // The demo starts on day 1 of a 48, before roll call.
   cShift.tour = startTour(cShift, today, "seed_tour");

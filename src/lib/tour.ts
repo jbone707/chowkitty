@@ -1,5 +1,5 @@
 import { afterCooked } from "./rotation";
-import type { CalendarDate, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
+import type { CalendarDate, Cents, Charge, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
 
 // A "tour" is one shift on duty: a 24 or a 48. It holds the roll call for each
 // day and the planned meals, in order. Everything here is pure, for testing.
@@ -58,3 +58,32 @@ export function currentDay(tour: Tour): number {
 }
 
 export const receiptsTotal = (m: PlannedMeal) => m.receipts.reduce((a, r) => a + r.amount, 0);
+
+/**
+ * Set-amount charges for one day after roll call. Regulars owe the kitty; covers
+ * pay that day's shopper (filled in when the first meal of the day is logged).
+ * Amounts the treasurer typed by hand are kept.
+ */
+export function chargesForDay(shift: Shift, tour: Tour, day: number, newId: () => string): Charge[] {
+  const d = tour.days[day];
+  if (!d?.here) return [];
+  const days = tour.days.length;
+  const old = shift.charges.filter((c) => c.tourId === tour.id && c.day === day);
+  const earlier = new Set(shift.charges.filter((c) => c.tourId === tour.id && c.day < day).map((c) => c.memberId));
+  const amount = (price: Cents, id: MemberId) =>
+    shift.partShift === "by-day" ? Math.round(price / days) : earlier.has(id) ? 0 : price;
+  const people: [MemberId, boolean][] = [...d.here.map((id): [MemberId, boolean] => [id, true]), ...d.covers.map((c): [MemberId, boolean] => [c.id, false])];
+  return people.map(([id, crew]) => {
+    const prev = old.find((c) => c.memberId === id);
+    if (prev?.manual) return prev;
+    return {
+      id: prev?.id ?? newId(),
+      tourId: tour.id,
+      day,
+      date: dayDate(tour, day),
+      memberId: id,
+      amount: amount(crew ? shift.setPrice : shift.coverPrice, id),
+      to: crew ? "kitty" : prev?.to ?? null,
+    };
+  }).filter((c) => c.amount > 0 || c.manual);
+}

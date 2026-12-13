@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { formatDate, formatLongDate, formatMoney, mealKindLabel, plural } from "../lib/format";
+import { centsToInput, formatDate, formatLongDate, formatMoney, mealKindLabel, parseMoney, plural } from "../lib/format";
 import { guestDues, netBalances } from "../lib/ledger";
+import { More } from "../components/More";
 import { newId } from "../lib/ids";
 import { currentDay, dayDate, nextMeal, peopleHere, receiptsTotal, resolveCooks, startTour } from "../lib/tour";
 import { go, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
-import type { PlannedMeal } from "../lib/types";
+import type { Meal, PlannedMeal } from "../lib/types";
 
 // This Shift: the shift's meals in order. The next one sits on top with its one next step.
 export function Home() {
@@ -107,7 +108,88 @@ export function Home() {
         );
       })}
       {peopleHere(shift, tour, day).length === 0 && <div className="small">Nobody is checked in yet.</div>}
+
+      {isTreasurer && shift.costMode === "set" && <ShiftAmounts />}
+
+      <More label="Past meals">
+        <div className="small" style={{ marginBottom: 6 }}>Tap the heart on meals you liked. Next time that person cooks, you can ask for it.</div>
+        <div className="list">
+          {shift.meals.filter((m) => m.cook && !m.vendored).slice(0, 12).map((m) => (
+            <div className="row" key={m.id} style={{ padding: "4px 4px 4px 14px" }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{m.title}</div>
+                <div className="small">{memberName(shift, m.cook!)} · {formatDate(m.date, today)}</div>
+              </div>
+              <Heart meal={m} />
+            </div>
+          ))}
+        </div>
+      </More>
     </div>
+  );
+}
+
+/** Set amount: what each person owes for this shift. The treasurer can change any one. */
+function ShiftAmounts() {
+  const { shift, updateShift } = useStore();
+  const tour = shift.tour!;
+  const [editing, setEditing] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState("");
+  const charges = shift.charges.filter((c) => c.tourId === tour.id);
+  const people = [...new Set(charges.map((c) => c.memberId))];
+  const total = (id: string) => charges.filter((c) => c.memberId === id).reduce((a, c) => a + c.amount, 0);
+  function save(id: string) {
+    const v = parseMoney(text);
+    if (v === null || v < 0) return setErr("Enter an amount, like 20.00. Use 0 if they owe nothing.");
+    setErr("");
+    const mine = charges.filter((c) => c.memberId === id);
+    // Put the whole amount on their first day and mark it typed by hand.
+    updateShift((s) => ({
+      ...s,
+      charges: s.charges.flatMap((c) => (c.tourId !== tour.id || c.memberId !== id ? [c] : c.id === mine[0].id ? [{ ...c, amount: v, manual: true }] : [])),
+    }));
+    setEditing(null);
+  }
+  if (!people.length) return null;
+  return (
+    <More label="Set amounts this shift">
+      <div className="list">
+        {people.map((id) => (
+          <div className="row" key={id} style={{ padding: "6px 8px 6px 14px" }}>
+            <div style={{ fontWeight: 500 }}>{memberName(shift, id)}</div>
+            {editing === id ? (
+              <div style={{ display: "flex", gap: 6 }}>
+                <label htmlFor={"amt-" + id} className="sr-only">Amount for {memberName(shift, id)}</label>
+                <input id={"amt-" + id} className="input num" style={{ width: 90 }} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+                <button type="button" className="btn" onClick={() => save(id)}>Save</button>
+              </div>
+            ) : (
+              <button type="button" className="link-btn num" onClick={() => { setEditing(id); setText(centsToInput(total(id))); setErr(""); }}>
+                {formatMoney(total(id))}{charges.some((c) => c.memberId === id && c.manual) ? " (set by hand)" : ""}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {err && <div className="error" role="alert" style={{ marginTop: 6 }}>{err}</div>}
+    </More>
+  );
+}
+
+/** Like a meal so you can ask that cook for it again. */
+export function Heart({ meal }: { meal: Meal }) {
+  const { shift, data, updateShift } = useStore();
+  const on = shift.favorites.some((f) => f.by === data.meId && f.mealId === meal.id);
+  return (
+    <button type="button" className="link-btn" aria-pressed={on} aria-label={on ? `Unlike ${meal.title}` : `Like ${meal.title}`}
+      style={{ minWidth: 44, fontSize: 20, color: on ? "var(--red)" : "var(--muted)" }}
+      onClick={() => updateShift((s) => ({
+        ...s,
+        favorites: on ? s.favorites.filter((f) => !(f.by === data.meId && f.mealId === meal.id)) : [...s.favorites, { by: data.meId, mealId: meal.id }],
+      }))}>
+      {on ? "\u2665" : "\u2661"}
+    </button>
   );
 }
 
@@ -123,6 +205,7 @@ function MealRow({ meal, cook, isNext }: { meal: PlannedMeal; cook: string | nul
   const logged = done ? shift.meals.find((x) => x.id === meal.mealId) : undefined;
   const so = receiptsTotal(meal);
   const right = done ? formatMoney(logged?.total ?? so) : meal.status === "skipped" ? "" : so ? `${formatMoney(so)} so far` : "";
+  const dues = logged ? guestDues(shift).filter((d) => d.mealId === logged.id) : [];
   return (
     <div className="row" style={{ padding: "10px 14px", alignItems: "flex-start", opacity: meal.status === "skipped" ? 0.55 : 1, background: isNext ? "var(--green-tint)" : undefined }}>
       <div style={{ minWidth: 0, flex: 1 }}>
@@ -131,7 +214,14 @@ function MealRow({ meal, cook, isNext }: { meal: PlannedMeal; cook: string | nul
           <span style={{ fontWeight: 500 }}> · {cookLabel(meal, cook, data.meId, cook ? memberName(shift, cook) : "")}</span>
         </div>
         {meal.menu && <div className="small" style={{ marginTop: 2 }}>{meal.menu}</div>}
+        {meal.requests?.length ? <div className="small" style={{ marginTop: 2 }}>Requested: {[...new Set(meal.requests.map((r) => shift.meals.find((m) => m.id === r.mealId)?.title))].join(", ")}</div> : null}
+        {dues.map((d) => (
+          <a key={d.from} href={href("settle")} className="small owes" style={{ display: "block", marginTop: 2, fontWeight: 600 }}>
+            Due today: {memberName(shift, d.from)} pays {memberName(shift, d.to)} {formatMoney(d.amount)}
+          </a>
+        ))}
       </div>
+      {logged && logged.cook && !logged.vendored && <Heart meal={logged} />}
       <div className="small num" style={{ fontWeight: 600, textAlign: "right", flexShrink: 0 }}>
         {done ? <span style={{ color: "var(--green-ink)" }}>{right} logged</span> : right}
       </div>
@@ -149,6 +239,16 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
   const [editing, setEditing] = useState(false);
   const [menu, setMenu] = useState(meal.menu ?? "");
   const canMenu = isCook || isTreasurer;
+  const liked = cook && !isCook
+    ? shift.favorites.filter((f) => f.by === me).map((f) => shift.meals.find((m) => m.id === f.mealId)).filter((m): m is Meal => !!m && m.cook === cook)
+    : [];
+  const asked = new Set((meal.requests ?? []).filter((r) => r.by === me).map((r) => r.mealId));
+  const ask = (mealId: string) =>
+    updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, meals: s.tour.meals.map((m) => (m.id === meal.id ? { ...m, requests: [...(m.requests ?? []), { by: me, mealId }] } : m)) } }));
+  const requests = meal.requests ?? [];
+  const tourId = shift.tour?.id;
+  const budget = shift.charges.filter((c) => c.tourId === tourId).reduce((a, c) => a + c.amount, 0);
+  const spent = shift.meals.filter((m) => m.tourId === tourId).reduce((a, m) => a + m.total, 0) + so;
 
   function saveMenu(e: FormEvent) {
     e.preventDefault();
@@ -184,7 +284,29 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
       ) : canMenu ? (
         <button type="button" className="link-btn" style={{ padding: 0 }} onClick={() => setEditing(true)}>+ Add what's for {kind}</button>
       ) : null}
-      {meal.receipts.length > 0 && (
+      {requests.length > 0 && (isCook || isTreasurer) && (
+        <div className="small" style={{ marginTop: 6 }}>
+          Requests: {requests.map((r) => `${shift.meals.find((m) => m.id === r.mealId)?.title} (${memberName(shift, r.by)})`).join(", ")}
+        </div>
+      )}
+      {liked.length > 0 && (
+        <div style={{ marginTop: 8 }}>
+          <div className="small" style={{ fontWeight: 600 }}>You liked from {memberName(shift, cook!)}</div>
+          <div className="chips" style={{ marginTop: 4 }}>
+            {liked.slice(0, 3).map((m) => (
+              <button type="button" key={m.id} className="chip" aria-pressed={asked.has(m.id)} disabled={asked.has(m.id)} onClick={() => ask(m.id)}>
+                {asked.has(m.id) ? `Asked for ${m.title}` : `Ask for ${m.title}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {shift.costMode === "set" && shift.settleMode !== "kitty" ? (
+        <div className="small num" style={{ marginTop: 6 }}>
+          Shift budget {formatMoney(budget)}, {formatMoney(spent)} spent
+          {spent > budget && <span className="owes">, {formatMoney(spent - budget)} over (the kitty covers it)</span>}
+        </div>
+      ) : meal.receipts.length > 0 && (
         <div className="small num" style={{ marginTop: 6 }}>{plural(meal.receipts.length, "receipt")}, {formatMoney(so)} so far</div>
       )}
 

@@ -56,12 +56,17 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
   const canSave = totalOk && eaters.length > 0;
   const payer = kittyCard ? "kitty" : fromReceipts ? receipts[0].by : cook && isCrew(cook) ? cook : shift.treasurerId;
   const kittyPays = shift.settleMode === "kitty" && payer !== "kitty";
-  const roundUp = shift.roundUp && payer !== "kitty" && !kittyPays;
-  const draft = { total, eaters, roundUp, payer, receipts: fromReceipts ? receipts : undefined } as Pick<Meal, "total" | "eaters" | "roundUp" | "payer" | "receipts">;
+  // Set amount: the kitty pays the shopper back; people already owe their set amount from roll call.
+  const setAmount = shift.costMode === "set";
+  const kittyPaysBack = (kittyPays || setAmount) && payer !== "kitty";
+  const roundUp = !setAmount && shift.roundUp && payer !== "kitty" && !kittyPays;
+  const draft = { total, eaters, roundUp, setAmount, payer, receipts: fromReceipts ? receipts : undefined } as Pick<Meal, "total" | "eaters" | "roundUp" | "setAmount" | "payer" | "receipts">;
+  const budget = setAmount ? shift.charges.filter((c) => c.tourId === tour.id).reduce((a, c) => a + c.amount, 0) : 0;
+  const spent = setAmount ? shift.meals.filter((m) => m.tourId === tour.id).reduce((a, m) => a + m.total, 0) + total : 0;
   const { shares, extra } = canSave ? mealShares(draft, isCrew) : { shares: new Map<MemberId, number>(), extra: 0 };
   const crewShare = [...shares].find(([id]) => isCrew(id))?.[1] ?? 0;
   const nonCrew = eaters.filter((id) => !isCrew(id));
-  const shopperTo = canSave ? mainShopper({ ...draft, id: "", date: "", title: "", cook, eaters, kittyReimbursed: kittyPays, receipt: null } as Meal) : payer;
+  const shopperTo = canSave ? mainShopper({ ...draft, id: "", date: "", title: "", cook, eaters, kittyReimbursed: kittyPaysBack, receipt: null } as Meal) : payer;
   const people = [...here.map((id) => ({ id, name: memberName(shift, id) })), ...extras];
   const shopperNames = fromReceipts ? [...new Set(receipts.map((r) => memberName(shift, r.by)))].join(" and ") : kittyCard ? "Kitty card" : memberName(shift, payer);
 
@@ -91,8 +96,9 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
       cook: vendored ? null : cook,
       vendored,
       eaters,
-      kittyReimbursed: kittyPays,
+      kittyReimbursed: kittyPaysBack,
       roundUp,
+      ...(setAmount ? { setAmount: true } : {}),
       receipt: fromReceipts ? receipts.find((r) => r.receipt)?.receipt ?? null : scanned ? { ...scanned, total } : null,
       ...(fromReceipts ? { receipts } : {}),
     };
@@ -103,10 +109,12 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
       meals: [meal, ...s.meals],
       guests: [...s.guests, ...extras.filter((g) => eaters.includes(g.id))],
       rotation: counts ? afterCooked(s.rotation, cook!) : s.rotation,
+      // Covers on a set amount pay whoever bought the day's first meal.
+      charges: s.charges.map((c) => (c.tourId === tour.id && c.day === planned.day && c.to === null ? { ...c, to: mainShopper(meal) } : c)),
       tour: s.tour && { ...s.tour, meals: s.tour.meals.map((m) => (m.id === mealId ? { ...m, status: "done" as const, mealId: meal.id } : m)) },
     }));
     const due = nonCrew.length ? ` ${nonCrew.length === 1 ? memberName({ ...shift, guests: [...shift.guests, ...extras] }, nonCrew[0]) + " pays" : nonCrew.length + " non-crew pay"} ${memberName(shift, shopperTo)} today.` : "";
-    onSaved(`${mealKindLabel(planned.kind)} logged. ${formatMoney(crewShare)} a plate.${due}`);
+    onSaved(`${mealKindLabel(planned.kind)} logged.${setAmount ? ` The kitty pays ${shopperNames} back.` : ` ${formatMoney(crewShare)} a plate.`}${due}`);
     go("home");
   }
 
@@ -178,9 +186,10 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
 
       {canSave && (
         <div className="small" style={{ fontSize: 14, textAlign: "center" }}>
-          <strong className="num" style={{ color: "var(--ink)" }}>{formatMoney(crewShare)}</strong> a plate.{" "}
-          {payer === "kitty" ? "Paid from the kitty." : kittyPays ? `The kitty pays ${shopperNames} back.` : `Crew pay ${shopperNames} back.`}
+          {!setAmount && <><strong className="num" style={{ color: "var(--ink)" }}>{formatMoney(crewShare)}</strong> a plate.{" "}</>}
+          {payer === "kitty" ? "Paid from the kitty." : kittyPaysBack ? `The kitty pays ${shopperNames} back.` : `Crew pay ${shopperNames} back.`}
           {extra > 0 && ` Rounded up: ${formatMoney(extra)} to the kitty.`}
+          {setAmount && budget > 0 && (spent > budget ? ` Shift is ${formatMoney(spent - budget)} over budget: the kitty covers it.` : ` Shift budget ${formatMoney(budget)}, ${formatMoney(spent)} spent.`)}
           {nonCrew.length > 0 && ` ${nonCrew.length === 1 ? "1 person not on the crew pays" : nonCrew.length + " people not on the crew pay"} ${memberName(shift, shopperTo)} today.`}
         </div>
       )}

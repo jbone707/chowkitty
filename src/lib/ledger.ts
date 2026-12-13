@@ -28,9 +28,11 @@ export function roundUpToDollar(c: Cents): Cents {
  * Pass isCrew to leave non-crew shares exact: round-up is a crew thing.
  */
 export function mealShares(
-  meal: Pick<Meal, "total" | "eaters" | "roundUp">,
+  meal: Pick<Meal, "total" | "eaters" | "roundUp" | "setAmount">,
   isCrew: (id: MemberId) => boolean = () => true,
 ): { shares: Map<MemberId, Cents>; extra: Cents } {
+  // Set amount: nobody pays a share of the meal; they pay their set amount (see charges).
+  if (meal.setAmount) return { shares: new Map(), extra: 0 };
   const exact = splitShares(meal.total, meal.eaters);
   if (!meal.roundUp) return { shares: exact, extra: 0 };
   const shares = new Map<MemberId, Cents>();
@@ -88,6 +90,11 @@ export function guestDues(shift: Shift): Due[] {
       out.push({ mealId: meal.id, date: meal.date, from: id, to: mainShopper(meal), amount });
     }
   }
+  // Set amount: a cover's day amount, once that day's shopper is known. Keyed by the charge id.
+  for (const c of shift.charges) {
+    if (isCrew(c.memberId) || !c.to || paid.has(c.id + "|" + c.memberId)) continue;
+    out.push({ mealId: c.id, date: c.date, from: c.memberId, to: c.to, amount: c.amount });
+  }
   return out;
 }
 
@@ -125,8 +132,16 @@ export function netBalances(shift: Shift): Map<MemberId, Cents> {
   const add = (id: MemberId, v: Cents) => net.set(id, (net.get(id) ?? 0) + v);
   for (const m of shift.members) net.set(m.id, 0);
   for (const meal of shift.meals) for (const [id, v] of mealNet(meal, isCrew)) add(id, v);
+  for (const c of shift.charges) {
+    if (!c.to) continue;
+    // A regular owes the kitty. A cover pays the shopper, who then owes the kitty that much.
+    if (isCrew(c.memberId)) add(c.memberId, -c.amount);
+    else if (c.to !== "kitty") add(c.to, -c.amount);
+    else continue;
+    add("kitty", c.amount);
+  }
   for (const s of shift.settlements) {
-    if (!isCrew(s.from)) continue;
+    if (!isCrew(s.from) && s.from !== "kitty") continue;
     add(s.from, s.amount);
     add(s.to, -s.amount);
   }
@@ -177,8 +192,10 @@ export function kittySummary(shift: Shift): KittySummary {
   const isCrew = crewCheck(shift);
   // When the kitty pays a shopper back, non-crew already paid the shopper their part.
   const mealsOut = shift.meals.filter(paidFromKitty).reduce((a, m) => a + m.total - (m.payer === "kitty" ? 0 : guestTotal(m, isCrew)), 0);
+  // Set-amount overage the kitty paid a shopper back.
+  const overage = shift.settlements.filter((s) => s.from === "kitty").reduce((a, s) => a + s.amount, 0);
   return {
-    balance: shift.openingBalance + moneyIn - mealsOut,
+    balance: shift.openingBalance + moneyIn - mealsOut - overage,
     moneyIn,
     mealsOut,
   };
@@ -209,9 +226,15 @@ export function mealTransfers(shift: Shift, meal: Meal): Transfer[] {
   const isCrew = crewCheck(shift);
   const net = mealNet(meal, isCrew);
   for (const s of shift.settlements) {
-    if (s.mealId !== meal.id || !isCrew(s.from)) continue;
+    if (s.mealId !== meal.id || (!isCrew(s.from) && s.from !== "kitty")) continue;
     net.set(s.from, (net.get(s.from) ?? 0) + s.amount);
     net.set(s.to, (net.get(s.to) ?? 0) - s.amount);
   }
   return suggestTransfers(net);
+}
+
+
+/** Prorate a whole-shift set amount: someone here one day of a 48 pays half. */
+export function perDay(price: Cents, days: number): Cents {
+  return Math.round(price / Math.max(1, days));
 }

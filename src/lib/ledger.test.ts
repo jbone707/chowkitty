@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { guestDues, kittySummary, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
-import { resolveCooks, startTour } from "./tour";
+import { guestDues, kittySummary, perDay, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
+import { chargesForDay, resolveCooks, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { cookCounts, yearWrapUp } from "./wrapup";
@@ -10,7 +10,7 @@ import type { Meal, Shift } from "./types";
 function shift(meals: Meal[], extra: Partial<Shift> = {}): Shift {
   return {
     id: "s", station: "Station 1", name: "A Shift", treasurerId: "a", coTreasurers: [],
-    funding: "dues", monthlyDues: 2000, settleMode: "tab", tabEvery: "shift", plan: [["dinner"]], tour: null, crewSeesKitty: false, roundUp: false, openingBalance: 10000, guests: [],
+    funding: "dues", monthlyDues: 2000, settleMode: "tab", costMode: "split", setPrice: 2500, coverPrice: 3000, partShift: "by-day", charges: [], tabEvery: "shift", plan: [["dinner"]], tour: null, crewSeesKitty: false, roundUp: false, openingBalance: 10000, guests: [], favorites: [],
     members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), role: "" })),
     rotation: ["a", "b", "c"], meals, settlements: [], contributions: [],
     ...extra,
@@ -242,5 +242,63 @@ describe("this shift", () => {
     t.meals[1].cook = "g";
     t.meals[1].guestCook = true;
     expect([...resolveCooks(s, t).values()]).toEqual(["c", "g", "a"]);
+  });
+});
+
+describe("set amount for the shift", () => {
+  const charge = (memberId: string, amount: number, to: string | null) => ({ id: "c_" + memberId, tourId: "t", day: 0, date: "2026-12-01", memberId, amount, to });
+  it("regulars owe the kitty; the kitty pays the shopper; under budget stays in the kitty", () => {
+    const s = shift([meal({ total: 6000, payer: "a", kittyReimbursed: true, setAmount: true })], {
+      costMode: "set", charges: [charge("a", 2500, "kitty"), charge("b", 2500, "kitty"), charge("c", 2500, "kitty")],
+    });
+    const net = netBalances(s);
+    expect(net.get("b")).toBe(-2500);
+    expect(net.get("kitty")).toBe(7500);
+    // Everyone pays in, then the kitty is 7500 - 6000 = 1500 better off.
+    const paid = { ...s, settlements: ["a", "b", "c"].map((id) => ({ id: "p" + id, date: "2026-12-01", from: id, to: "kitty", amount: 2500 })) };
+    expect(kittySummary(paid).balance).toBe(10000 + 7500 - 6000);
+  });
+  it("over budget: the kitty eats the overage", () => {
+    const s = shift([meal({ total: 9000, payer: "a", kittyReimbursed: true, setAmount: true })], {
+      costMode: "set", charges: [charge("a", 2500, "kitty"), charge("b", 2500, "kitty"), charge("c", 2500, "kitty")],
+    });
+    const paid = { ...s, settlements: ["a", "b", "c"].map((id) => ({ id: "p" + id, date: "2026-12-01", from: id, to: "kitty", amount: 2500 })) };
+    expect(kittySummary(paid).balance).toBe(10000 - 1500);
+    expect(netBalances(paid).get("a")).toBe(0);
+  });
+  it("a cover pays the day's shopper at the cover rate; the shopper passes it to the kitty", () => {
+    const s = shift([meal({ total: 6000, payer: "a", kittyReimbursed: true, setAmount: true })], {
+      costMode: "set", charges: [charge("g", 1500, "a")],
+    });
+    expect(guestDues(s)).toEqual([{ mealId: "c_g", date: "2026-12-01", from: "g", to: "a", amount: 1500 }]);
+    expect(netBalances(s).get("a")).toBe(-1500);
+    expect(netBalances(s).get("kitty")).toBe(1500);
+  });
+  it("someone here one day of a 48 pays half", () => {
+    expect(perDay(5000, 2)).toBe(2500);
+  });
+});
+
+describe("set amount charges from roll call", () => {
+  const setup = (partShift: "by-day" | "full") => {
+    const s = shift([], { costMode: "set", setPrice: 5000, coverPrice: 6000, partShift, plan: [["dinner"], ["dinner"]] });
+    const t = startTour(s, "2026-12-12", "t");
+    t.days[0] = { here: ["a", "b"], covers: [{ id: "g", forId: "c" }] };
+    t.days[1] = { here: ["a", "b", "c"], covers: [] };
+    let n = 0;
+    const day0 = chargesForDay(s, t, 0, () => "c" + n++);
+    const day1 = chargesForDay({ ...s, charges: day0 }, t, 1, () => "c" + n++);
+    return [...day0, ...day1];
+  };
+  it("by days worked: half a 48 each day, covers at their own rate", () => {
+    const c = setup("by-day");
+    expect(c.filter((x) => x.memberId === "a").map((x) => x.amount)).toEqual([2500, 2500]);
+    expect(c.filter((x) => x.memberId === "c").map((x) => x.amount)).toEqual([2500]);
+    expect(c.find((x) => x.memberId === "g")).toMatchObject({ amount: 3000, to: null });
+  });
+  it("full amount: once per shift, whatever days they work", () => {
+    const c = setup("full");
+    expect(c.filter((x) => x.memberId === "a").map((x) => x.amount)).toEqual([5000]);
+    expect(c.filter((x) => x.memberId === "c").map((x) => x.amount)).toEqual([5000]);
   });
 });

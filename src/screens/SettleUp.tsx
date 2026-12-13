@@ -1,7 +1,8 @@
 import { formatDate, formatMoney } from "../lib/format";
 import { More } from "../components/More";
 import { newId } from "../lib/ids";
-import { netBalances, suggestTransfers } from "../lib/ledger";
+import { guestDues, mealTransfers, netBalances, suggestTransfers, type Transfer } from "../lib/ledger";
+import { mealKindLabel } from "../lib/format";
 import { usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 
@@ -9,34 +10,62 @@ export function SettleUp() {
   const { shift, data, today, isTreasurer, updateShift } = useStore();
   usePageTitle("Settle Up");
   const net = netBalances(shift);
+  const mine = (t: { from: string; to: string }) => isTreasurer || t.from === data.meId || t.to === data.meId;
   // Crew see only their own paybacks; the treasurer sees everyone's.
-  const transfers = suggestTransfers(net).filter((t) => isTreasurer || t.from === data.meId || t.to === data.meId);
+  const dues = guestDues(shift).filter(mine);
+  const byMeal = shift.settleMode === "cook" && shift.costMode === "split";
+  const perMeal = byMeal
+    ? shift.meals.slice(0, 30).map((m) => ({ meal: m, ts: mealTransfers(shift, m).filter(mine) })).filter((x) => x.ts.length)
+    : [];
+  const transfers = byMeal ? [] : suggestTransfers(net).filter(mine);
   const recent = shift.settlements.slice(-5).reverse();
+  const markPaid = (t: Transfer, mealId?: string) =>
+    updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("settle"), date: today, ...t, ...(mealId ? { mealId } : {}) }] }));
+  const who = (id: string, verb: string) => (id === data.meId ? <><strong>You</strong> {verb} </> : <><strong>{id === "kitty" ? "The kitty" : memberName(shift, id)}</strong> {verb}s </>);
+  const row = (t: Transfer, mealId?: string, note?: string) => (
+    <div className="card" key={t.from + t.to + (mealId ?? "")} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px" }}>
+      <div style={{ fontSize: 15, lineHeight: 1.35 }}>
+        {who(t.from, "pay")}
+        <strong>{t.to === data.meId ? "you" : memberName(shift, t.to)}</strong>
+        <div className="num owes" style={{ fontSize: 18, fontWeight: 700 }}>{formatMoney(t.amount)}</div>
+        {note && <div className="small">{note}</div>}
+      </div>
+      <button className="btn" onClick={() => markPaid(t, mealId)}>Mark paid</button>
+    </div>
+  );
+  const lede = shift.costMode === "set" ? "Set amount: crew pay their amount into the kitty, and the kitty pays back whoever bought the food."
+    : shift.settleMode === "cook" ? "Pay the cook back for each meal, then tap Mark paid."
+    : shift.settleMode === "tab" ? `Running tab, settled at the end of ${shift.tabEvery === "shift" ? "each shift" : "the month"}. These are the fewest payments that square everyone up.`
+    : "The kitty pays for meals. Only people not on the crew pay, the same day.";
+  const nothing = !dues.length && !perMeal.length && !transfers.length;
 
   return (
     <div className="stack">
       <div>
         <h1>Settle Up</h1>
-        <p className="lede">Pay back in cash or Venmo, then tap Mark paid.</p>
+        <p className="lede">{lede}</p>
       </div>
 
-      {transfers.length ? (
-        <div className="stack" style={{ gap: 8 }}>
-          {transfers.map((t) => (
-            <div className="card" key={t.from + t.to} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px" }}>
-              <div style={{ fontSize: 15, lineHeight: 1.35 }}>
-                {t.from === data.meId ? <><strong>You</strong> pay </> : <><strong>{memberName(shift, t.from)}</strong> pays </>}
-                <strong>{t.to === data.meId ? "you" : memberName(shift, t.to)}</strong>
-                <div className="num owes" style={{ fontSize: 18, fontWeight: 700 }}>{formatMoney(t.amount)}</div>
-              </div>
-              <button className="btn" onClick={() =>
-                updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("settle"), date: today, ...t }] }))}>
-                Mark paid
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : (
+      {dues.length > 0 && (
+        <section aria-labelledby="due-h" className="stack" style={{ gap: 8 }}>
+          <h2 id="due-h" className="eyebrow" style={{ margin: 0 }}>Due today from people not on the crew</h2>
+          {dues.map((d) => {
+            const m = shift.meals.find((x) => x.id === d.mealId);
+            return row(d, d.mealId, m ? `${m.kind ? mealKindLabel(m.kind) : m.title}, ${formatDate(m.date, today)}` : undefined);
+          })}
+        </section>
+      )}
+
+      {perMeal.map(({ meal, ts }) => (
+        <section key={meal.id} aria-label={meal.title} className="stack" style={{ gap: 8 }}>
+          <h2 className="eyebrow" style={{ margin: 0 }}>{meal.kind ? mealKindLabel(meal.kind) : meal.title}, {formatDate(meal.date, today)}</h2>
+          {ts.map((t) => row(t, meal.id))}
+        </section>
+      ))}
+
+      {transfers.length > 0 && <div className="stack" style={{ gap: 8 }}>{transfers.map((t) => row(t))}</div>}
+
+      {nothing && (
         <div className="card" style={{ textAlign: "center", fontWeight: 600, padding: 18 }}>{isTreasurer ? "Everyone's square." : "Nothing to pay back right now."}</div>
       )}
 

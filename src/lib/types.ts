@@ -53,6 +53,8 @@ export interface Meal {
    * saved; only set when eaters pay the shopper back.
    */
   roundUp?: boolean;
+  /** Logged under a set amount: the kitty pays the shopper; people pay their set amount instead of a share. */
+  setAmount?: boolean;
   eaters: MemberId[];
   /**
    * True when the kitty paid the shopper back. Fixed when the meal is saved,
@@ -88,9 +90,28 @@ export interface PlannedMeal {
   receipts: ShopperReceipt[];
   /** What's for chow, set by the cook so the crew can see it ahead of time. */
   menu?: string;
+  /** Past meals by this cook that crew asked for again. */
+  requests?: { by: MemberId; mealId: string }[];
   status: "open" | "skipped" | "done";
   /** The logged Meal once the treasurer closes it out. */
   mealId?: string;
+}
+
+/**
+ * What one person owes for one day under a set amount. Regulars owe the kitty.
+ * Non-crew pay whoever bought that day's food (to is null until the first meal
+ * of the day is logged).
+ */
+export interface Charge {
+  id: string;
+  tourId: string;
+  day: number;
+  date: CalendarDate;
+  memberId: MemberId;
+  amount: Cents;
+  to: Payer | null;
+  /** The treasurer typed this amount by hand; roll call won't change it. */
+  manual?: boolean;
 }
 
 /** Someone working overtime or a trade, maybe covering for a regular. */
@@ -159,6 +180,20 @@ export interface Shift {
   funding: FundingMode;
   monthlyDues: Cents;
   settleMode: SettleMode;
+  /**
+   * "split": eaters split the real receipts. "set": each person pays a set
+   * amount for the shift (covers a different rate); the kitty pays for the food,
+   * covers any overage and keeps anything under.
+   */
+  costMode: "split" | "set";
+  /** Set amount for a whole shift, per regular. Someone here one day of a 48 pays half. */
+  setPrice: Cents;
+  /** Set amount for a whole shift for overtime and trades; the extra goes to the kitty. */
+  coverPrice: Cents;
+  /** Someone here only part of the shift: pay by days worked, or the full amount. Each station differs. */
+  partShift: "by-day" | "full";
+  /** Set-amount charges from roll call. */
+  charges: Charge[];
   /** For a running tab: settle at the end of each shift or each month. */
   tabEvery: "shift" | "month";
   /** Usual meals for each day of a shift, e.g. [[lunch, dinner], [breakfast, lunch, dinner]]. */
@@ -175,6 +210,8 @@ export interface Shift {
   /** Cook rotation: first is up next. */
   rotation: MemberId[];
   meals: Meal[];
+  /** Meals people liked, so they can ask that cook for it again. */
+  favorites: { by: MemberId; mealId: string }[];
   /** Cover people and guest cooks. Not crew: no rotation, no dues. */
   guests: Member[];
   settlements: Settlement[];

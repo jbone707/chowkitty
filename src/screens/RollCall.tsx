@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { formatDate } from "../lib/format";
 import { newId } from "../lib/ids";
-import { dayDate, nextMeal } from "../lib/tour";
+import { chargesForDay, dayDate, nextMeal } from "../lib/tour";
 import { go, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Cover, Member, MemberId } from "../lib/types";
@@ -50,7 +50,11 @@ export function RollCall() {
       if (!s.tour) return s;
       const days = s.tour.days.map((d, i) => (i === day ? { here, covers } : d));
       const keep = newGuests.filter((g) => covers.some((c) => c.id === g.id));
-      return { ...s, tour: { ...s.tour, days }, guests: [...s.guests, ...keep] };
+      const next = { ...s, tour: { ...s.tour, days }, guests: [...s.guests, ...keep] };
+      if (s.costMode !== "set") return next;
+      // Set amount: who's here today decides who owes what.
+      const others = s.charges.filter((c) => !(c.tourId === s.tour!.id && c.day === day));
+      return { ...next, charges: [...others, ...chargesForDay(next, next.tour, day, () => newId("charge"))] };
     });
     go("home");
   }
