@@ -117,3 +117,10 @@ h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 800; 
 /* Not a regular on this shift (overtime, trade, guest): on top of Still owes, highlighted. */
 .row.visitor { background: var(--gold-tint); box-shadow: inset 4px 0 0 #f2b630; }
 .tag-visitor { display: inline-block; font-size: 11px; font-weight: 700; color: var(--gold-ink); background: #f8df9c; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }
+/* Name suggestions under a name box (people from this shift and the department). */
+.suggest { margin-top: 6px; }
+.suggest button.row { width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.suggest button.row:hover, .suggest button.row:focus-visible { background: var(--line-soft); }
+.suggest button.row + button.row { border-top: 1px solid var(--line-soft); }
+/* Sign-in cat: decoration only, never taller than a short strip. */
+.hungry-cat { display: block; width: 100%; height: auto; max-height: 170px; margin: -8px 0 -12px; overflow: visible; }

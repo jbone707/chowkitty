@@ -17,6 +17,8 @@ export interface Member {
   id: MemberId;
   name: string;
   role: string;
+  /** Who this is in the department's list of people, when picked from it or invited. */
+  personId?: string;
 }
 
 export interface LineItem {

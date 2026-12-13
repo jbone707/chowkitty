@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { InviteNew, NameField, type Picked } from "../components/NameField";
 import { formatDate } from "../lib/format";
 import { newId } from "../lib/ids";
 import { chargesForDay, dayDate } from "../lib/tour";
@@ -25,6 +26,8 @@ export function RollCall() {
   });
   const [newGuests, setNewGuests] = useState<Member[]>([]);
   const [name, setName] = useState("");
+  // Picked from the suggestions; typing again forgets it.
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [forId, setForId] = useState("");
   const [err, setErr] = useState("");
 
@@ -51,12 +54,31 @@ export function RollCall() {
   function addCover(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return setErr("Enter their name, like Alex P.");
+    addCoverFrom(picked ?? { name: name.trim() });
+  }
+
+  // Someone picked from the suggestions keeps who they are, so what they owe adds up.
+  function addCoverFrom(p: Picked) {
+    const crew = p.personId ? shift.members.find((m) => m.personId === p.personId) : undefined;
+    if (crew) return setErr(`${crew.name} is on this crew. Tap their name above instead.`);
+    if (p.localId && cur.covers.some((c) => c.id === p.localId)) return setErr(`${p.name} is already on day ${tab + 1}.`);
     setErr("");
-    const g: Member = { id: newId("guest"), name: name.trim(), role: "Cover" };
-    setNewGuests((l) => [...l, g]);
-    edit((d) => ({ ...d, covers: [...d.covers, { id: g.id, forId: forId || null }] }));
+    let id = p.localId;
+    if (!id) {
+      const g: Member = { id: newId("guest"), name: p.name, role: "Cover", ...(p.personId ? { personId: p.personId } : {}) };
+      setNewGuests((l) => [...l, g]);
+      id = g.id;
+    }
+    edit((d) => ({ ...d, covers: [...d.covers, { id: id!, forId: forId || null }] }));
     setName("");
+    setPicked(null);
     setForId("");
+  }
+
+  const guestOf = (id: MemberId) => newGuests.find((g) => g.id === id) ?? shift.guests.find((g) => g.id === id);
+  function linkGuest(id: MemberId, personId: string) {
+    if (newGuests.some((g) => g.id === id)) setNewGuests((l) => l.map((g) => (g.id === id ? { ...g, personId } : g)));
+    else updateShift((s) => ({ ...s, guests: s.guests.map((g) => (g.id === id ? { ...g, personId } : g)) }));
   }
 
   function save() {
@@ -110,22 +132,23 @@ export function RollCall() {
         {cur.covers.length > 0 && (
           <div className="list">
             {cur.covers.map((c) => (
-              <div className="row" key={c.id} style={{ padding: "8px 8px 8px 14px" }}>
-                <div>
+              <div className="row" key={c.id} style={{ padding: "8px 8px 8px 14px", alignItems: "flex-start" }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{nameOf(c.id)}</div>
                   <div className="small">{c.forId ? `Covering for ${memberName(shift, c.forId)}` : "Extra on the shift"}</div>
+                  {!guestOf(c.id)?.personId && <InviteNew name={nameOf(c.id)} onLinked={(pid) => linkGuest(c.id, pid)} />}
                 </div>
                 <button type="button" className="link-btn" onClick={() => edit((d) => ({ ...d, covers: d.covers.filter((x) => x.id !== c.id) }))}>Remove</button>
               </div>
             ))}
+
           </div>
         )}
         <form className="card form-card" onSubmit={addCover} noValidate>
-          <div className="field">
-            <label htmlFor="cover-name">Name</label>
-            <input id="cover-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" aria-describedby="cover-err" />
-            {err && <div id="cover-err" className="error">{err}</div>}
-          </div>
+          <NameField id="cover-name" label="Name" value={name} onChange={(v) => { setName(v); setPicked(null); }} describedBy="cover-err"
+            known={[...shift.guests, ...newGuests].filter((g) => !cur.covers.some((c) => c.id === g.id))}
+            picked={picked !== null} onPick={(p) => { setPicked(p); setName(p.name); setErr(""); }} />
+          {err && <div id="cover-err" className="error">{err}</div>}
           <div className="field">
             <label htmlFor="cover-for">Covering for</label>
             <select id="cover-for" className="input" value={forId} onChange={(e) => setForId(e.target.value)}>

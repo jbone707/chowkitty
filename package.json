@@ -11,9 +11,12 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "copy-check": "node scripts/copy-check.mjs",
-    "verify": "npm run typecheck && npm run test && npm run copy-check && vite build"
+    "verify": "npm run typecheck && npm run test && npm run copy-check && npm run migration-hash && vite build",
+    "migration-hash": "node scripts/migration-hash.mjs",
+    "db-test": "bash scripts/db-test.sh"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

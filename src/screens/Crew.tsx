@@ -1,3 +1,4 @@
+import { NameField, type Picked } from "../components/NameField";
 import { useState, type FormEvent } from "react";
 import { formatDate, initials } from "../lib/format";
 import { activeCoTreasurers } from "../lib/roles";
@@ -6,6 +7,8 @@ import { syncRotation } from "../lib/rotation";
 import { usePageTitle } from "../lib/route";
 import { More } from "../components/More";
 import { memberName, useStore } from "../lib/store";
+import { useCloud } from "../lib/cloudStore";
+import { friendly } from "../lib/cloud";
 
 /**
  * The crew list, adding people and co-treasurers: on Settings now (James, 2026-12-13).
@@ -15,6 +18,7 @@ export function Crew({ part }: { part: "people" | "preview" }) {
   const { shift, data, today, isTreasurer, isMain, updateShift, setData, resetDemo } = useStore();
   usePageTitle(part === "preview" ? "Preview tools" : "Settings");
   const [name, setName] = useState("");
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [role, setRole] = useState("");
   const [nameErr, setNameErr] = useState("");
   const [coWho, setCoWho] = useState("");
@@ -22,18 +26,27 @@ export function Crew({ part }: { part: "people" | "preview" }) {
   const [coUntil, setCoUntil] = useState("");
   const [coErr, setCoErr] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
+  const cloud = useCloud();
 
 
   function addMember(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return setNameErr("Enter their name, like Alex P.");
+    addMemberFrom(picked ?? { name: name.trim() });
+  }
+
+  // Picked from the department's list: they're the same person everywhere.
+  function addMemberFrom(p: Picked) {
+    const already = p.personId ? shift.members.find((m) => m.personId === p.personId) : undefined;
+    if (already) return setNameErr(`${already.name} is already on the crew.`);
     setNameErr("");
     const id = newId("member");
     updateShift((s) => {
-      const members = [...s.members, { id, name: name.trim(), role: role.trim() || "Crew" }];
+      const members = [...s.members, { id, name: p.name, role: role.trim() || "Crew", ...(p.personId ? { personId: p.personId } : {}) }];
       return { ...s, members, rotation: syncRotation(s.rotation, members.map((m) => m.id)) };
     });
     setName("");
+    setPicked(null);
     setRole("");
   }
 
@@ -69,10 +82,13 @@ export function Crew({ part }: { part: "people" | "preview" }) {
         <More label={`Everyone on ${shift.name} (${shift.members.length})`}>
           <div className="list">
             {shift.members.map((m) => (
-              <div className="row" key={m.id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
-                <div className="avatar plain" aria-hidden="true">{initials(m.name)}</div>
-                <div style={{ flex: 1, fontWeight: 500 }}>{m.name}{m.id === data.meId ? " (you)" : ""}</div>
-                <div className="small" style={{ fontWeight: 600, textAlign: "right" }}>{roleOf(m.id, m.role)}</div>
+              <div key={m.id}>
+                <div className="row" style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
+                  <div className="avatar plain" aria-hidden="true">{initials(m.name)}</div>
+                  <div style={{ flex: 1, fontWeight: 500 }}>{m.name}{m.id === data.meId ? " (you)" : ""}</div>
+                  <div className="small" style={{ fontWeight: 600, textAlign: "right" }}>{roleOf(m.id, m.role)}</div>
+                </div>
+                {cloud && isTreasurer && m.id !== data.meId && <Access id={m.id} name={m.name} main={m.id === shift.treasurerId} />}
               </div>
             ))}
           </div>
@@ -81,11 +97,9 @@ export function Crew({ part }: { part: "people" | "preview" }) {
         {isTreasurer && (
           <More label="Add someone to the crew">
             <form className="card form-card" onSubmit={addMember} noValidate>
-              <div className="small">Invite links come with shared crew accounts. For now, add people by name.</div>
-              <div className="field">
-                <label htmlFor="m-name">Name</label>
-                <input id="m-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-              </div>
+              <div className="small">{cloud ? "After you add them, open Everyone on the crew list and tap Invite next to their name." : "On a sample station, people are added by name only."}</div>
+              <NameField id="m-name" label="Name" value={name} onChange={(v) => { setName(v); setPicked(null); }}
+                picked={picked !== null} onPick={(p) => { setPicked(p); setName(p.name); setNameErr(""); }} />
               <div className="field">
                 <label htmlFor="m-role">Role <span className="hint">optional</span></label>
                 <input id="m-role" className="input" value={role} onChange={(e) => setRole(e.target.value)} autoComplete="off" />
@@ -166,7 +180,7 @@ export function Crew({ part }: { part: "people" | "preview" }) {
         <More label="Try another view">
           <div className="card form-card">
             <div className="small">
-              Until crew accounts arrive, this phone can show the app as anyone on the crew. You're seeing it as{" "}
+              On a sample station, this phone can show the app as anyone on the crew. You're seeing it as{" "}
               <strong>{memberName(shift, data.meId)}</strong> ({isMain ? "treasurer" : isTreasurer ? "co-treasurer" : "crew"}).
             </div>
             <div className="field">
@@ -184,7 +198,7 @@ export function Crew({ part }: { part: "people" | "preview" }) {
 
         <More label="Saved on this phone">
           <div className="card form-card">
-            <div className="small">For now the books live on this phone only. Shared crew accounts come next.</div>
+            <div className="small">A sample station's books live on this phone only. Nothing here is shared.</div>
             {confirmReset ? (
               <div className="stack" style={{ gap: 8 }}>
                 <div className="error">This erases everything on this phone and puts the sample Station 7 crew back. It can't be undone.</div>
@@ -208,6 +222,97 @@ export function Crew({ part }: { part: "people" | "preview" }) {
           </div>
         </More>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Invite one person, or turn off their sign-in (shared crew accounts, 2026-12-13). A personal
+ * link, used once, good for 14 days. The server checks that only a treasurer can do this.
+ */
+function Access({ id, name, main }: { id: string; name: string; main: boolean }) {
+  const cloud = useCloud()!;
+  const [link, setLink] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const first = name.split(" ")[0];
+  const joined = cloud.joined.has(id);
+
+  async function invite() {
+    setBusy(true);
+    setErr("");
+    try {
+      setLink(await cloud.invite(id));
+    } catch (e) {
+      setErr(friendly(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function share() {
+    const text = `Join our meal kitty on Chowkitty: ${link}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "Chowkitty", text });
+        return;
+      } catch {
+        // Closed the share sheet: fall through to copying.
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setErr("Couldn't copy. Press and hold the link to copy it.");
+    }
+  }
+
+  async function turnOff() {
+    setBusy(true);
+    setErr("");
+    try {
+      await cloud.removeAccess(id);
+      setConfirmOff(false);
+    } catch (e) {
+      setErr(friendly(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack" style={{ gap: 6, padding: "0 14px 10px 62px" }}>
+      {joined ? (
+        main ? <div className="small">Joined</div> : confirmOff ? (
+          <div className="stack" style={{ gap: 6 }}>
+            <div className="error">{first} won't be able to open this shift on their phone until you invite them again. They stay on the crew list.</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="btn" disabled={busy} onClick={() => void turnOff()}>Turn off sign-in</button>
+              <button type="button" className="btn ghost" onClick={() => setConfirmOff(false)}>Keep it</button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span className="small">Joined</span>
+            <button type="button" className="link-btn muted" onClick={() => setConfirmOff(true)}>Turn off sign-in</button>
+          </div>
+        )
+      ) : link ? (
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="small">Send this to {first}. It works once, for 14 days.</div>
+          <input className="input" readOnly value={link} aria-label={`Invite link for ${name}`} onFocus={(e) => e.currentTarget.select()} />
+          <button type="button" className="btn" onClick={() => void share()}>{copied ? "Link copied" : `Send to ${first}`}</button>
+        </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <span className="small">Not joined yet</span>
+          <button type="button" className="link-btn" disabled={busy} onClick={() => void invite()}>{busy ? "Making link..." : "Invite"}</button>
+        </div>
+      )}
+      {err && <div className="error" role="alert">{err}</div>}
     </div>
   );
 }

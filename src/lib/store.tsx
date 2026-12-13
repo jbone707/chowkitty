@@ -5,7 +5,8 @@ import { canRunBooks, isMainTreasurer } from "./roles";
 import { resplitReceipts, settleRotation } from "./tour";
 import type { AppData, Shift } from "./types";
 
-// v1 keeps the books on this device only. Shared crew accounts are the next step.
+// The sample stations keep their books on this device. A signed-in shift uses cloudStore.tsx,
+// which fills in the same Store so every screen works the same either way.
 
 // v2 (2026-12-13) follows a real shift; older v1 saves are replaced by the demo.
 const KEY = "chowkitty:v2";
@@ -14,8 +15,15 @@ const KEY = "chowkitty:v2";
 // crashed the app to a white screen on James's phone. Every load now repairs
 // missing fields from the demo's defaults, so an older save can't break the app.
 export function repair(data: AppData): AppData {
-  const base = demoData(todayLocal()).shifts[0];
-  const shifts = data.shifts.map((raw) => {
+  const shifts = data.shifts.map((raw) => repairShift(raw));
+  const activeShiftId = shifts.some((s) => s.id === data.activeShiftId) ? data.activeShiftId : shifts[0].id;
+  const meId = shifts[0].members.some((m) => m.id === data.meId) ? data.meId : shifts[0].treasurerId;
+  return { version: 2, demo: data.demo, demoKind: data.demoKind, meId, activeShiftId, shifts };
+}
+
+/** Fill in anything an older save is missing. Shared books load through this too. */
+export function repairShift(raw: Shift, base: Shift = demoData(todayLocal()).shifts[0]): Shift {
+  {
     const s = { ...base, ...raw } as Shift & { reimburse?: unknown; expenses?: unknown; openMeals?: unknown };
     for (const k of ["members", "rotation", "meals", "settlements", "contributions", "guests", "favorites", "charges", "coTreasurers"] as const) {
       if (!Array.isArray(s[k])) (s as unknown as Record<string, unknown>)[k] = [];
@@ -45,10 +53,7 @@ export function repair(data: AppData): AppData {
     delete s.expenses;
     delete s.openMeals;
     return s as Shift;
-  });
-  const activeShiftId = shifts.some((s) => s.id === data.activeShiftId) ? data.activeShiftId : shifts[0].id;
-  const meId = shifts[0].members.some((m) => m.id === data.meId) ? data.meId : shifts[0].treasurerId;
-  return { version: 2, demo: data.demo, demoKind: data.demoKind, meId, activeShiftId, shifts };
+  }
 }
 
 function load(): AppData {
@@ -75,7 +80,7 @@ export function clearSaved(): void {
   }
 }
 
-interface Store {
+export interface Store {
   data: AppData;
   shift: Shift;
   today: string;
@@ -92,7 +97,7 @@ interface Store {
   resetDemo: (kind?: DemoKind) => void;
 }
 
-const Ctx = createContext<Store | null>(null);
+export const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setDataState] = useState<AppData>(load);
@@ -109,20 +114,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setData = useCallback((change: (d: AppData) => AppData) => setDataState((d) => change(d)), []);
   const updateShift = useCallback(
     (change: (s: Shift) => Shift) =>
-      setDataState((d) => ({ ...d, shifts: d.shifts.map((s) => (s.id === d.activeShiftId ? settleRotation(resplitReceipts(change(s))) : s)) })),
+      setDataState((d) => ({ ...d, shifts: d.shifts.map((s) => (s.id === d.activeShiftId ? tidy(change)(s) : s)) })),
     [],
   );
   const resetDemo = useCallback((kind?: DemoKind) => setDataState((d) => demoData(todayLocal(), kind ?? d.demoKind ?? "split")), []);
+  const value = useStoreValue(data, today, updateShift, setData, resetDemo);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
 
+/** Every change runs the same tidy-up afterwards, on this phone or shared. */
+export function tidy(change: (s: Shift) => Shift): (s: Shift) => Shift {
+  return (s) => settleRotation(resplitReceipts(change(s)));
+}
+
+export function useStoreValue(
+  data: AppData,
+  today: string,
+  updateShift: Store["updateShift"],
+  setData: Store["setData"],
+  resetDemo: Store["resetDemo"],
+): Store {
   const shift = data.shifts.find((s) => s.id === data.activeShiftId) ?? data.shifts[0];
   const isTreasurer = canRunBooks(shift, data.meId, today);
   const isMain = isMainTreasurer(shift, data.meId);
   const seesKitty = isTreasurer || shift.crewSeesKitty;
-  const value = useMemo(
+  return useMemo(
     () => ({ data, shift, today, isTreasurer, isMain, seesKitty, updateShift, setData, resetDemo }),
     [data, shift, today, isTreasurer, isMain, seesKitty, updateShift, setData, resetDemo],
   );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useStore(): Store {

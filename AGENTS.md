@@ -16,7 +16,13 @@ Each shift at each station has its own kitty and one treasurer.
 - Money logic is pure functions in `src/lib/` with Vitest tests. Screens in `src/screens/`.
 - `api/scan-receipt.ts` is a Vercel Function that reads a receipt photo with Claude
   (`claude-opus-5-5`, structured output, server-side fallback on). Needs `ANTHROPIC_API_KEY` in Vercel.
-- `npm run verify` is green: typecheck, tests, copy check, build.
+- Shared crew accounts: Supabase (project `chowkitty`, org "Chowkitty"). Schema, row security and
+  every write are in `supabase/migrations/`; the app talks to it only through `src/lib/cloud.ts`.
+  Build settings `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (Vercel, Production and
+  Preview). Without them the build runs the sample stations only, as in v1.
+- `npm run db-test` runs the database checks on a throwaway local Postgres (run as the postgres
+  user; start it with `pg_ctlcluster 16 main start`). It never talks to Supabase.
+- `npm run verify` is green: typecheck, tests, copy check, migration hashes, build.
 - `npm run build:preview` makes the static click-through preview (sample receipt, no server).
 
 ## Project rules
@@ -27,8 +33,44 @@ Each shift at each station has its own kitty and one treasurer.
   outside the app (cash, Venmo). Stripe Connect / Issuing is planned later, not now. No platform cut.
 - **A meal's kitty payback is fixed when it is saved** (2026-12-12, v1 build). Changing the shift's
   "who pays shoppers back" setting never rewrites past meals.
-- **v1 keeps data on the phone (localStorage)** (2026-12-12, v1 build). Shared crew accounts
-  (likely Supabase) are the next step; James enters those credentials himself.
+- **Shared crew accounts** (2026-12-13, James approved; Supabase chosen for row security in the
+  database, passwordless email sign-in and live updates). Each shift's books are one row in
+  `public.shifts` holding the same `Shift` document v1 kept in localStorage, so every screen and
+  money function is unchanged. Nobody reads a row unless `shift_members` links their sign-in to a
+  person on that shift. Every write is a server function that checks the role from the books as
+  they were: crew may only change receipts, menu and requests on open meals, their own hearts,
+  and "I'm cooking"; co-treasurers can't change who the treasurer or co-treasurers are.
+  `src/lib/sync.ts` shows a change at once, retries it on the newer copy when another phone saved
+  first, keeps it while offline, and drops it with the server's sentence when refused.
+  Known limit: crew can read their whole shift's document through the API (kitty balance
+  included); hiding the kitty from crew is the screen's job only.
+- **Sign-in** (2026-12-13). Email link, no passwords. Sign out ends this phone only. The treasurer
+  invites each person with a personal link (Settings > Crew > Invite): used once, 14 days, and
+  joining links the sign-in to that name on the crew list. Taking someone off the crew list, or
+  "Turn off sign-in", removes their access. A signed-in person on no shift can start one and
+  becomes its treasurer. Supabase's own email only reaches the project's team; Resend on
+  chowkitty.com is next (James, 2026-12-13), and then the email can carry a code as well.
+- **Stations and shifts come from a list** (2026-12-13, James: "station 1-11 and shifts A B C ...
+  so if we want to do a department recap it will all be consistent"). `public.departments` holds
+  the list (one department, `main`: 11 stations, A/B/C); Start Your Shift reads it through
+  `start_options`, and the database refuses anything else. One kitty per station and shift; a
+  second person picking a taken one is told to ask its treasurer for an invite. A shift's station
+  and shift can't be renamed. A department recap is later work; isolation is unchanged.
+- **People directory, whole department, names only** (2026-12-13, James chose it). Typing a name
+  for a cover, guest, guest cook or new crew member suggests people this shift had before, then
+  anyone signed in to the department (`search_people`: name and home station and shift, nothing
+  else, signed-in people only). Picking one stores `personId` on the member or guest. An unknown name
+  gets "Invite [first]" (treasurer only): a general invite (`invite_person`, 30 days, one use) that
+  signs them up to the department and does NOT open the inviting shift's books. Every shift's books
+  stay isolated; `public.people` is reachable only through those functions (0003).
+- **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
+  account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
+- **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger
+  insert whose hash covers the file above the marker (`npm run migration-hash -- --write` after an
+  edit) and a grant assertion block. James runs them in the Supabase SQL editor. 0001, 0002 and 0003 ran
+  2026-12-13 and were checked read-only (ledger hashes df22caf1d4b4, fa32d2eab796, c052ea6c0b83; row security on,
+  anon has nothing). 0002's first run stopped on a shift typed before the list ("5" / "A") and kept
+  nothing; the file now converts such rows first. Check existing rows before adding a constraint.
 - **Receipt reading is checked by a person before saving** (2026-12-13, James). The model fills in
   store, date, items and total; the shopper can fix the total before saving. Model text is cleaned of
   Markdown and long dashes in `receiptNormalize.ts` before it renders.

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { InviteNew, NameField, type Picked } from "../components/NameField";
 import { RotationList } from "../components/RotationList";
 import { newId } from "../lib/ids";
 import { peopleHere, rotationView, shiftCook } from "../lib/tour";
@@ -35,6 +36,7 @@ export function CookPick() {
   const rollDone = tour.days[day].here !== null;
   const covers = [...here].filter((id) => !shift.rotation.includes(id));
   const current = shiftCook(shift, tour, day);
+  const guestCook = shift.guests.find((g) => g.id === current);
   const sameAsDay1 = day > 0 && tour.cooks[day] === null;
   const upNext = shift.rotation.find((id) => here.has(id));
 
@@ -47,9 +49,20 @@ export function CookPick() {
   function addGuest(e: FormEvent) {
     e.preventDefault();
     if (!guest.trim()) return setErr({ guest: "Enter their name, like Alex P." });
+    addGuestFrom({ name: guest.trim() });
+  }
+
+  // Picked from the suggestions: the same person as before, or someone in the department.
+  function addGuestFrom(p: Picked) {
+    const crew = p.personId ? shift.members.find((m) => m.personId === p.personId) : undefined;
+    if (crew) return setErr({ guest: `${crew.name} is on this crew. Pick them in the list above instead.` });
     setErr({});
-    const id = newId("guest");
-    updateShift((s) => ({ ...s, guests: [...s.guests, { id, name: guest.trim(), role: "Guest cook" }] }));
+    let id = p.localId;
+    if (!id) {
+      const g = { id: newId("guest"), name: p.name, role: "Guest cook", ...(p.personId ? { personId: p.personId } : {}) };
+      id = g.id;
+      updateShift((s) => ({ ...s, guests: [...s.guests, g] }));
+    }
     pick(id);
     setGuest("");
   }
@@ -151,13 +164,14 @@ export function CookPick() {
       </form>
 
       <form className="card form-card" onSubmit={addGuest} noValidate>
-        <div className="field">
-          <label htmlFor="guest-cook">Guest cook for day {day + 1} (rideout, visitor)</label>
-          <input id="guest-cook" className="input" value={guest} onChange={(e) => setGuest(e.target.value)} autoComplete="off" aria-describedby="guest-err" />
-          {err.guest && <div id="guest-err" className="error">{err.guest}</div>}
-        </div>
+        <NameField id="guest-cook" label={`Guest cook for day ${day + 1} (rideout, visitor)`} value={guest} onChange={setGuest}
+          describedBy="guest-err" known={shift.guests} onPick={addGuestFrom} />
+        {err.guest && <div id="guest-err" className="error">{err.guest}</div>}
         <button className="btn" type="submit">They're cooking</button>
         <div className="small">A guest cook doesn't join or move the rotation.</div>
+        {guestCook && !guestCook.personId && (
+          <InviteNew name={guestCook.name} onLinked={(pid) => updateShift((s) => ({ ...s, guests: s.guests.map((g) => (g.id === guestCook.id ? { ...g, personId: pid } : g)) }))} />
+        )}
       </form>
 
       <button className="btn primary" onClick={() => {

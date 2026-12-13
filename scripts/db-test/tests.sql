@@ -1,0 +1,200 @@
+-- Row security and server-side role checks for 0001_shared_crews, run as real roles.
+-- Every block raises on a wrong answer; psql stops at the first one (ON_ERROR_STOP).
+\set ON_ERROR_STOP on
+\set QUIET on
+
+create schema t;
+grant usage on schema t to anon, authenticated;
+-- Act as someone: set the role and the signed-in user id.
+create function t.as_user(u text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', case u
+    when 'tA' then '00000000-0000-0000-0000-00000000000a'
+    when 'cA' then '00000000-0000-0000-0000-00000000000c'
+    when 'coA' then '00000000-0000-0000-0000-0000000000c0'
+    when 'tB' then '00000000-0000-0000-0000-00000000000b'
+    when 'x' then '00000000-0000-0000-0000-0000000000ff'
+    else '' end, false)
+$$;
+-- Expect a statement to be refused with a given error code.
+create function t.refused(stmt text, code text, label text) returns void language plpgsql as $$
+begin
+  execute stmt;
+  raise exception 'FAIL %: was allowed', label;
+exception when others then
+  if sqlstate <> code then raise exception 'FAIL %: got % (%), wanted %', label, sqlstate, sqlerrm, code; end if;
+  raise notice 'ok   %', label;
+end $$;
+-- Save a change to shift A as the current user, starting from what they can read.
+create function t.save(shift uuid, change text) returns integer language plpgsql as $$
+declare d jsonb; v integer;
+begin
+  select doc, version into d, v from public.shifts where id = shift;
+  if d is null then raise exception 'cannot read shift' using errcode = 'P0002'; end if;
+  execute format('select %s', change) using d into d;
+  return public.save_shift(shift, d, v);
+end $$;
+create function t.ok(cond boolean, label text) returns void language plpgsql as $$
+begin
+  if not coalesce(cond, false) then raise exception 'FAIL %', label; end if;
+  raise notice 'ok   %', label;
+end $$;
+grant execute on all functions in schema t to anon, authenticated;
+
+-- ---------------------------------------------------------- set up two shifts
+set role authenticated;
+select t.as_user('tA');
+select set_config('t.a', public.create_shift('{
+  "station": "Station 7", "name": "C Shift", "treasurerId": "t",
+  "members": [{"id": "t", "name": "Tess A."}, {"id": "c", "name": "Cal B."}, {"id": "co", "name": "Cora D."}],
+  "coTreasurers": [], "favorites": [], "settlements": [],
+  "tour": {"cooks": [null, null], "cookConfirmed": false, "days": [],
+    "meals": [{"id": "m1", "status": "open", "receipts": []}, {"id": "m2", "status": "done", "receipts": [{"id": "r0", "amount": 900}]}]}
+}'::jsonb)::text, false);
+select t.as_user('tB');
+select set_config('t.b', public.create_shift('{"station": "Station 11", "name": "B Shift", "treasurerId": "b", "members": [{"id": "b", "name": "Bo E."}]}'::jsonb)::text, false);
+
+-- ---------------------------------------------------------- fixed list of stations and shifts (0002)
+select t.as_user('x');
+select t.ok((select cardinality(stations) = 11 and stations[11] = 'Station 11' and shifts = array['A Shift','B Shift','C Shift'] from public.start_options()), 'start options are Station 1-11 and A, B, C');
+select t.refused($$select public.create_shift('{"station": "Station 12", "name": "A Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a station off the list is refused');
+select t.refused($$select public.create_shift('{"station": "Station 3", "name": "D Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a shift off the list is refused');
+select t.refused($$select public.create_shift('{"station": "station 3", "name": "A shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '22023', 'a typed lookalike is refused');
+select t.refused($$select public.create_shift('{"station": "Station 7", "name": "C Shift", "treasurerId": "q", "members": [{"id": "q"}]}')$$, '23505', 'one kitty per station and shift');
+select t.ok((select count(*) from public.shifts) = 0, 'a refused start leaves nothing behind');
+
+-- ---------------------------------------------------------- isolation
+select t.as_user('tA');
+select t.ok((select count(*) from public.shifts) = 1 and (select station from public.shifts) = 'Station 7', 'treasurer A sees only shift A');
+select t.as_user('tB');
+select t.ok((select count(*) from public.shifts) = 1 and (select station from public.shifts) = 'Station 11', 'treasurer B sees only shift B');
+select t.ok((select count(*) from public.shift_members) = 1, 'treasurer B sees only shift B''s sign-ins');
+select t.refused(format('select t.save(%L, ''$1'')', current_setting('t.a')), 'P0002', 'treasurer B cannot read shift A to save it');
+select t.refused(format('select public.save_shift(%L, ''{"station":"x","name":"y","treasurerId":"b","members":[{"id":"b"}]}'', 1)', current_setting('t.a')), '42501', 'treasurer B cannot overwrite shift A');
+select t.refused(format('update public.shifts set doc = ''{}'' where id = %L', current_setting('t.a')), '42501', 'no direct update on shifts');
+select t.refused(format('insert into public.shift_members values (%L, auth.uid(), ''t'')', current_setting('t.a')), '42501', 'no joining a shift by writing the table');
+select t.refused('select * from public.invites', '42501', 'invites are not readable');
+select t.as_user('x');
+select t.ok((select count(*) from public.shifts) = 0, 'someone on no shift sees nothing');
+select t.refused(format('select public.create_invite(%L, ''c'')', current_setting('t.a')), '42501', 'outsider cannot make an invite');
+
+reset role;
+set role anon;
+select t.as_user('');
+select t.refused('select * from public.shifts', '42501', 'signed-out cannot read shifts');
+select t.refused(format('select public.save_shift(%L, ''{}'', 1)', current_setting('t.a')), '42501', 'signed-out cannot save');
+reset role;
+set role authenticated;
+
+-- ---------------------------------------------------------- invites
+select t.as_user('tA');
+select set_config('t.inv', public.create_invite(current_setting('t.a')::uuid, 'c'), false);
+select t.ok(length(current_setting('t.inv')) = 64, 'invite token is 64 characters');
+select t.refused(format('select public.create_invite(%L, ''nobody'')', current_setting('t.a')), '22023', 'invite needs someone on the crew');
+reset role;
+set role anon;
+select t.ok((select status = 'ok' and member_name = 'Cal B.' and station = 'Station 7' from public.invite_info(current_setting('t.inv'))), 'invite link shows who it is for before sign-in');
+select t.refused(format('select public.accept_invite(%L)', current_setting('t.inv')), '42501', 'signed-out cannot take an invite');
+reset role;
+set role authenticated;
+select t.as_user('cA');
+select t.ok(public.accept_invite(current_setting('t.inv')) = current_setting('t.a')::uuid, 'crew takes their invite');
+select t.ok(public.accept_invite(current_setting('t.inv')) = current_setting('t.a')::uuid, 'taking it twice is harmless');
+select t.as_user('x');
+select t.refused(format('select public.accept_invite(%L)', current_setting('t.inv')), '22023', 'a used invite cannot be reused by someone else');
+select t.as_user('tA');
+select t.refused(format('select public.create_invite(%L, ''c'')', current_setting('t.a')), '23505', 'no second invite for someone who joined');
+
+-- ---------------------------------------------------------- crew limits
+select t.as_user('cA');
+select t.ok((select count(*) from public.shifts) = 1 and (select station from public.shifts) = 'Station 7', 'crew sees only their shift');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{tour,meals,0,receipts}', '[{"id":"r1","by":"c","amount":2500}]')$$) = 2, 'crew adds a receipt to an open meal');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{tour,meals,0,menu}', '"Chili"')$$) = 3, 'crew sets a menu');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{favorites}', '[{"by":"c","mealId":"m2"}]')$$) = 4, 'crew hearts a meal');
+select t.refused(format('select public.save_shift(%L, (select doc from public.shifts), 3)', current_setting('t.a')), '40001', 'a stale save is refused');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{favorites}', $1->'favorites' || '[{"by":"t","mealId":"m2"}]')$$), '42501', 'crew cannot heart for someone else');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{settlements}', '[{"id":"p","from":"c","to":"t","amount":100}]')$$), '42501', 'crew cannot mark paid');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{tour,meals,1,receipts}', '[]')$$), '42501', 'crew cannot change a closed meal');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{tour,meals,0,status}', '"done"')$$), '42501', 'crew cannot close a meal');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{coTreasurers}', '[{"memberId":"c","until":null}]')$$), '42501', 'crew cannot make themselves co-treasurer');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{treasurerId}', '"c"')$$), '42501', 'crew cannot make themselves treasurer');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{members}', ($1->'members') || '[{"id":"z","name":"Zed"}]')$$), '42501', 'crew cannot add people');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{tour,cooks,0}', '"t"')$$), '42501', 'crew cannot pick someone else to cook');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set(jsonb_set($1, '{tour,cooks,0}', '"c"'), '{tour,cookConfirmed}', 'true')$$) = 5, 'crew taps I''m cooking');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{tour,cooks,0}', '"co"')$$), '42501', 'crew cannot hand off a confirmed cook');
+select t.refused(format('select public.create_invite(%L, ''co'')', current_setting('t.a')), '42501', 'crew cannot invite');
+select t.refused(format('select public.remove_access(%L, ''t'')', current_setting('t.a')), '42501', 'crew cannot remove access');
+
+-- ---------------------------------------------------------- co-treasurer
+select t.as_user('tA');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{coTreasurers}', '[{"memberId":"co","until":null}]')$$) = 6, 'treasurer adds a co-treasurer');
+select set_config('t.inv2', public.create_invite(current_setting('t.a')::uuid, 'co'), false);
+select t.as_user('coA');
+select t.ok(public.accept_invite(current_setting('t.inv2')) = current_setting('t.a')::uuid, 'co-treasurer joins');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{settlements}', '[{"id":"p","from":"c","to":"t","amount":100}]')$$) = 7, 'co-treasurer marks paid');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{tour,meals,0,status}', '"done"')$$) = 8, 'co-treasurer closes a meal');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{coTreasurers}', '[]')$$), '42501', 'co-treasurer cannot change co-treasurers');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{treasurerId}', '"co"')$$), '42501', 'co-treasurer cannot take over');
+select t.as_user('tA');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{coTreasurers}', '[{"memberId":"co","until":"2020-01-01"}]')$$) = 9, 'treasurer sets an end date in the past');
+select t.as_user('coA');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{settlements}', '[]')$$), '42501', 'after the end date they are crew again');
+
+-- ---------------------------------------------------------- losing access
+select t.as_user('tA');
+select t.refused(format('select public.remove_access(%L, ''t'')', current_setting('t.a')), '22023', 'treasurer cannot remove their own sign-in');
+select public.remove_access(current_setting('t.a')::uuid, 'co');
+select t.as_user('coA');
+select t.ok((select count(*) from public.shifts) = 0, 'removed sign-in sees nothing');
+select t.as_user('tA');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{members}', '[{"id":"t","name":"Tess A."},{"id":"co","name":"Cora D."}]')$$) = 10, 'treasurer takes someone off the crew');
+select t.as_user('cA');
+select t.ok((select count(*) from public.shifts) = 0, 'someone taken off the crew loses access');
+select t.as_user('tA');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{treasurerId}', '"gone"')$$), '22023', 'the treasurer must stay on the crew list');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$$1 - 'station'$$), '22023', 'a save without a station is refused');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.a'), $$jsonb_set($1, '{name}', '"A Shift"')$$), '22023', 'the shift can''t be renamed');
+
+-- ---------------------------------------------------------- people directory (0003)
+select t.as_user('tA');
+select t.ok((select count(*) from public.search_people('Bo')) = 1, 'shift A finds Bo from another station by name');
+select t.ok((select home from public.search_people('bo')) = 'Station 11 B Shift', 'search shows home station and shift');
+select t.ok((select count(*) from public.search_people('E')) = 0, 'one letter finds nothing');
+select t.ok((select count(*) from public.search_people('%')) = 0, 'a wildcard is not a wildcard');
+select t.ok((select count(*) from public.search_people('Tess')) = 1, 'people already signed in are in the list');
+select t.refused($$select * from public.people$$, '42501', 'the people table itself is not readable');
+select t.refused($$select * from public.person_invites$$, '42501', 'general invites are not readable');
+select set_config('t.pinv', (select token from public.invite_person(current_setting('t.a')::uuid, '  Gus H. ')), false);
+select t.ok((select person_name = 'Gus H.' and from_shift = 'Station 7 C Shift' and status = 'ok' from public.person_invite_info(current_setting('t.pinv'))), 'general invite says who it is for');
+select t.ok((select count(*) from public.search_people('gus')) = 1, 'someone invited shows up in search before they join');
+select t.refused(format('select public.invite_person(%L, '''')', current_setting('t.a')), '22023', 'a general invite needs a name');
+select t.as_user('tB');
+select t.refused(format('select public.invite_person(%L, ''Zed'')', current_setting('t.a')), '42501', 'another shift''s treasurer cannot invite from shift A');
+select t.as_user('x');
+select t.ok((select count(*) from public.search_people('Bo')) = 0, 'someone on no shift finds nobody');
+select public.accept_person_invite(current_setting('t.pinv'));
+select t.ok((select count(*) from public.search_people('Bo')) = 1, 'after joining the department they can search');
+select t.ok((select count(*) from public.shifts) = 0, 'a general invite gives no shift''s books');
+select t.ok((select status = 'used' from public.person_invite_info(current_setting('t.pinv'))), 'the general invite is used up');
+select public.accept_person_invite(current_setting('t.pinv')); -- taking it twice is harmless
+select t.as_user('tB');
+select t.refused(format('select public.accept_person_invite(%L)', current_setting('t.pinv')), '22023', 'someone else cannot use a used general invite');
+select t.refused($$select public.accept_person_invite('nope')$$, 'P0002', 'a made-up general invite is refused');
+reset role;
+select t.ok((select user_id = '00000000-0000-0000-0000-0000000000ff' from public.people where name = 'Gus H.'), 'the name in the list is now theirs');
+set role anon;
+select t.as_user('');
+select t.refused($$select * from public.search_people('Bo')$$, '42501', 'signed-out phones cannot search');
+select t.ok((select person_name = 'Gus H.' from public.person_invite_info(current_setting('t.pinv'))), 'the sign-in screen can read a general invite');
+set role authenticated;
+select t.as_user('tA');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{members}', ($1 -> 'members') || '[{"id":"c","name":"Cal B."}]')$$) > 0, 'treasurer puts Cal back on the crew');
+select set_config('t.inv3', public.create_invite(current_setting('t.a')::uuid, 'c'), false);
+select t.as_user('cA');
+select t.ok(public.accept_invite(current_setting('t.inv3')) = current_setting('t.a')::uuid, 'Cal joins again');
+select t.ok((select count(*) from public.search_people('Gus')) = 1, 'crew can search too');
+select t.refused(format('select public.invite_person(%L, ''Zed'')', current_setting('t.a')), '42501', 'crew cannot send a general invite');
+
+reset role;
+select t.refused($$update public.shifts set station = 'Stn 7' where station = 'Station 7'$$, '23514', 'the table itself refuses a station not named Station N');
+select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 3, 'all three ledger rows recorded with a hash');
+\echo 'all database checks passed'
