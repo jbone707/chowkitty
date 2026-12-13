@@ -3,7 +3,7 @@ import { centsToInput, formatDate, formatLongDate, formatMoney, mealKindLabel, p
 import { guestDues, netBalances } from "../lib/ledger";
 import { More } from "../components/More";
 import { newId } from "../lib/ids";
-import { currentDay, dayDate, nextMeal, peopleHere, receiptsTotal, resolveCooks, startTour } from "../lib/tour";
+import { currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook, startTour } from "../lib/tour";
 import { go, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, PlannedMeal } from "../lib/types";
@@ -40,6 +40,9 @@ export function Home() {
   const day = currentDay(tour);
   const cooks = resolveCooks(shift, tour);
   const next = nextMeal(tour);
+  // Past meals are the shift cook's, so you can heart one and ask them for it.
+  const shiftCookId = shiftCook(shift, tour, next?.day ?? day);
+  const pastByCook = shiftCookId ? shift.meals.filter((m) => m.cook === shiftCookId && !m.vendored).slice(0, 12) : [];
   const rollDue = next && tour.days[next.day].here === null;
   const myDues = guestDues(shift).filter((d) => d.to === me);
   const allDone = !next;
@@ -111,20 +114,28 @@ export function Home() {
       })}
       {peopleHere(shift, tour, day).length === 0 && <div className="small">Nobody is checked in yet.</div>}
 
-      <More label="Past meals">
-        <div className="small" style={{ marginBottom: 6 }}>Tap the heart on meals you liked. Next time that person cooks, you can ask for it.</div>
-        <div className="list">
-          {shift.meals.filter((m) => m.cook && !m.vendored).slice(0, 12).map((m) => (
-            <div className="row" key={m.id} style={{ padding: "4px 4px 4px 14px" }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{m.title}</div>
-                <div className="small">{memberName(shift, m.cook!)} · {formatDate(m.date, today)}</div>
+      {shiftCookId && (
+        <More label={shiftCookId === me ? "Your past meals" : `Past meals by ${memberName(shift, shiftCookId)}`}>
+          {pastByCook.length ? (
+            <>
+              <div className="small" style={{ marginBottom: 6 }}>{shiftCookId === me ? "What the crew liked from you before." : `Tap the heart on meals you liked. You can ask ${memberName(shift, shiftCookId).split(" ")[0]} for one this shift.`}</div>
+              <div className="list">
+                {pastByCook.map((m) => (
+                  <div className="row" key={m.id} style={{ padding: "4px 4px 4px 14px" }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600 }}>{m.title}</div>
+                      <div className="small">{formatDate(m.date, today)}</div>
+                    </div>
+                    <Heart meal={m} />
+                  </div>
+                ))}
               </div>
-              <Heart meal={m} />
-            </div>
-          ))}
-        </div>
-      </More>
+            </>
+          ) : (
+            <div className="small">No past meals by {shiftCookId === me ? "you" : memberName(shift, shiftCookId)} yet.</div>
+          )}
+        </More>
+      )}
     </div>
   );
 }
@@ -205,6 +216,8 @@ function MealRow({ meal, cook, isNext }: { meal: PlannedMeal; cook: string | nul
   const logged = done ? shift.meals.find((x) => x.id === meal.mealId) : undefined;
   const so = receiptsTotal(meal);
   const right = done ? formatMoney(logged?.total ?? so) : meal.status === "skipped" ? "" : so ? `${formatMoney(so)} so far` : "";
+  // The confirmed cook sees each meal's headcount (read-only) so they know how much to buy.
+  const cookSees = meal.status === "open" && !!shift.tour?.cookConfirmed && cook === data.meId;
   const dues = logged ? guestDues(shift).filter((d) => d.mealId === logged.id) : [];
   return (
     <div className="row" style={{ padding: "10px 14px", alignItems: "flex-start", opacity: meal.status === "skipped" ? 0.55 : 1, background: isNext ? "var(--green-tint)" : undefined }}>
@@ -213,6 +226,7 @@ function MealRow({ meal, cook, isNext }: { meal: PlannedMeal; cook: string | nul
           {mealKindLabel(meal.kind)}
           <span style={{ fontWeight: 500 }}> · {cookLabel(meal, cook, data.meId, cook ? memberName(shift, cook) : "")}</span>
         </div>
+        {cookSees && <div className="small" style={{ marginTop: 2, fontWeight: 600 }}>{mealEaters(shift, shift.tour!, meal).length} eating</div>}
         {meal.menu && <div className="small" style={{ marginTop: 2 }}>{meal.menu}</div>}
         {meal.requests?.length ? <div className="small" style={{ marginTop: 2 }}>Requested: {[...new Set(meal.requests.map((r) => shift.meals.find((m) => m.id === r.mealId)?.title))].join(", ")}</div> : null}
         {dues.map((d) => (
@@ -270,7 +284,7 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
 
   return (
     <section className="card" style={{ padding: 16 }} aria-label={`Next up: ${kind}`}>
-      <div className="small" style={{ fontWeight: 600 }}>Next up: {kind}</div>
+      <div className="small" style={{ fontWeight: 600 }}>Next up: {kind}{isCook && ` · ${mealEaters(shift, shift.tour!, meal).length} eating`}</div>
       <div className="big" style={{ fontSize: 22 }}>
         {cook ? (cook === me ? (confirmed ? "You're cooking" : "You're up to cook") : `${memberName(shift, cook)} ${confirmed ? "is cooking" : "is up to cook"}`) : "Nobody's cooking yet"}
       </div>
@@ -328,3 +342,4 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
     </section>
   );
 }
+

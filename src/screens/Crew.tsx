@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { formatDate, initials, yearOf } from "../lib/format";
 import { activeCoTreasurers } from "../lib/roles";
 import { newId } from "../lib/ids";
+import { rotationView, tourComplete, tourCooks } from "../lib/tour";
 import { makeNext, skipNext, syncRotation } from "../lib/rotation";
 import { cookCounts } from "../lib/wrapup";
 import { usePageTitle } from "../lib/route";
@@ -60,12 +61,16 @@ export function Crew() {
   }
 
 
+  // This shift's cook stays on top until the shift is done, then moves to the bottom.
+  const rotation = rotationView(shift);
+  const cooking = shift.tour && !tourComplete(shift.tour) ? tourCooks(shift, shift.tour).filter((id) => !(shift.tour!.rotated ?? []).includes(id)) : [];
+  const upNext = rotation.find((id) => !cooking.includes(id));
   const rotationRow = (id: string, i: number) => (
     <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
       <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
       <div style={{ flex: 1, fontWeight: 500 }}>{memberName(shift, id)}{id === data.meId ? " (you)" : ""}</div>
       <div className="small num">{cooked.get(id) ?? 0} cooked</div>
-      {i === 0 ? <span className="badge">Up next</span> : isTreasurer && (
+      {cooking.includes(id) ? <span className="badge">Cooking</span> : id === upNext ? <span className="badge">Up next</span> : isTreasurer && (
         <button className="link-btn" style={{ fontSize: 13 }} onClick={() => updateShift((s) => ({ ...s, rotation: makeNext(s.rotation, id) }))}>
           Make next
         </button>
@@ -87,15 +92,15 @@ export function Crew() {
             <button className="link-btn" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
           )}
         </div>
-        <div className="list">{shift.rotation.slice(0, 3).map(rotationRow)}</div>
+        <div className="list">{rotation.slice(0, 3).map(rotationRow)}</div>
       </section>
 
       <div>
         {shift.rotation.length > 3 && (
           <More label="Full cook rotation">
-            <div className="list">{shift.rotation.map(rotationRow).slice(3)}</div>
+            <div className="list">{rotation.map(rotationRow).slice(3)}</div>
             <div className="small" style={{ marginTop: 6 }}>
-              Times cooked this year. Logging a meal moves that cook to the bottom. Vendored meals leave the rotation alone.
+              Times cooked this year. The cook stays on top until the shift is done, then moves to the bottom. Vendored meals leave the rotation alone.
             </div>
           </More>
         )}

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { demoData } from "./seed";
 import { todayLocal } from "./format";
 import { canRunBooks, isMainTreasurer } from "./roles";
+import { settleRotation } from "./tour";
 import type { AppData, Shift } from "./types";
 
 // v1 keeps the books on this device only. Shared crew accounts are the next step.
@@ -99,7 +100,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const setData = useCallback((change: (d: AppData) => AppData) => setDataState((d) => change(d)), []);
   const updateShift = useCallback(
     (change: (s: Shift) => Shift) =>
-      setDataState((d) => ({ ...d, shifts: d.shifts.map((s) => (s.id === d.activeShiftId ? change(s) : s)) })),
+      setDataState((d) => ({ ...d, shifts: d.shifts.map((s) => (s.id === d.activeShiftId ? settleRotation(change(s)) : s)) })),
     [],
   );
   const resetDemo = useCallback(() => setDataState(demoData(todayLocal())), []);

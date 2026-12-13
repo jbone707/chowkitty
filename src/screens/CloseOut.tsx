@@ -2,9 +2,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ReceiptScan } from "../components/ReceiptScan";
 import { centsToInput, formatMoney, mealKindLabel, parseMoney } from "../lib/format";
 import { newId } from "../lib/ids";
-import { afterCooked } from "../lib/rotation";
 import { crewCheck, mainShopper, mealShares } from "../lib/ledger";
-import { addDays, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook } from "../lib/tour";
+import { addDays, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks } from "../lib/tour";
 import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, Member, MemberId, Receipt } from "../lib/types";
@@ -37,7 +36,7 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
   const receipts = planned.receipts;
   const fromReceipts = receipts.length > 0;
   const isCrew = crewCheck(shift);
-  const here = peopleHere(shift, tour, planned.day);
+  const here = [...peopleHere(shift, tour, planned.day), ...(planned.guests ?? [])];
   const dayDate = tour.start;
 
   const [totalText, setTotalText] = useState("");
@@ -102,18 +101,15 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
       receipt: fromReceipts ? receipts.find((r) => r.receipt)?.receipt ?? null : scanned ? { ...scanned, total } : null,
       ...(fromReceipts ? { receipts } : {}),
     };
-    // The rotation moves once per shift, for the shift's cook. A one-meal fill-in, a cover
-    // or a guest cook never moves it, so the person whose turn it was stays on top.
-    const sc = shiftCook(shift, tour, planned.day);
-    const counts = !planned.cook && sc && shift.rotation.includes(sc) && !(tour.rotated ?? []).includes(sc);
+    // The rotation moves when the whole shift is done (settleRotation in the store), so the
+    // cook stays on top of the list until then.
     updateShift((s) => ({
       ...s,
       meals: [meal, ...s.meals],
       guests: [...s.guests, ...extras.filter((g) => eaters.includes(g.id))],
-      rotation: counts ? afterCooked(s.rotation, sc!) : s.rotation,
       // Covers on a set amount pay whoever bought the day's first meal.
       charges: s.charges.map((c) => (c.tourId === tour.id && c.day === planned.day && c.to === null ? { ...c, to: mainShopper(meal) } : c)),
-      tour: s.tour && { ...s.tour, rotated: counts ? [...(s.tour.rotated ?? []), sc!] : s.tour.rotated, meals: s.tour.meals.map((m) => (m.id === mealId ? { ...m, status: "done" as const, mealId: meal.id } : m)) },
+      tour: s.tour && { ...s.tour, meals: s.tour.meals.map((m) => (m.id === mealId ? { ...m, status: "done" as const, mealId: meal.id } : m)) },
     }));
     const due = nonCrew.length ? ` ${nonCrew.length === 1 ? memberName({ ...shift, guests: [...shift.guests, ...extras] }, nonCrew[0]) + " pays" : nonCrew.length + " non-crew pay"} ${memberName(shift, shopperTo)} today.` : "";
     onSaved(`${mealKindLabel(planned.kind)} logged.${setAmount ? ` The kitty pays ${shopperNames} back.` : ` ${formatMoney(crewShare)} a plate.`}${due}`);

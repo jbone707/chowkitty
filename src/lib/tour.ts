@@ -103,7 +103,7 @@ export function moveTo<T>(list: T[], from: number, to: number): T[] {
 /** Who eats this meal: everyone working that day, minus anyone unticked. */
 export function mealEaters(shift: Shift, tour: Tour, meal: PlannedMeal): MemberId[] {
   const out = new Set(meal.notEating ?? []);
-  return peopleHere(shift, tour, meal.day).filter((id) => !out.has(id));
+  return [...peopleHere(shift, tour, meal.day), ...(meal.guests ?? [])].filter((id) => !out.has(id));
 }
 
 /** Meals a day can still add. There is never a second lunch, so only the missing ones. */
@@ -123,3 +123,55 @@ export function addMeal(tour: Tour, day: number, kind: MealKind, id: string): To
 
 /** A meal can be removed until someone has bought food for it. */
 export const canRemoveMeal = (m: PlannedMeal) => m.status === "open" && m.receipts.length === 0;
+
+/** Every planned meal is logged or skipped. */
+export const tourComplete = (tour: Tour) => tour.meals.every((m) => m.status !== "open");
+
+/** This shift's cooks who are in the rotation, day 1's first. */
+export function tourCooks(shift: Shift, tour: Tour): MemberId[] {
+  const out: MemberId[] = [];
+  tour.days.forEach((_, d) => {
+    const c = shiftCook(shift, tour, d);
+    if (c && shift.rotation.includes(c) && !out.includes(c)) out.push(c);
+  });
+  return out;
+}
+
+/**
+ * The rotation as people see it: whoever is cooking this shift stays on top until the
+ * shift is done, so nobody hunts for the current cook at the bottom.
+ */
+export function rotationView(shift: Shift): MemberId[] {
+  const t = shift.tour;
+  if (!t || tourComplete(t)) return shift.rotation;
+  const top = tourCooks(shift, t).filter((id) => !(t.rotated ?? []).includes(id));
+  return [...top, ...shift.rotation.filter((id) => !top.includes(id))];
+}
+
+/**
+ * Once the shift is done, each day's cook who actually cooked a logged meal moves to the
+ * bottom of the rotation. A vendored meal or a one-meal fill-in doesn't count. Runs once.
+ */
+export function settleRotation(shift: Shift): Shift {
+  const t = shift.tour;
+  if (!t || !tourComplete(t) || !t.meals.some((m) => m.status === "done")) return shift;
+  const done = new Set(t.rotated ?? []);
+  const cooked: MemberId[] = [];
+  t.days.forEach((_, d) => {
+    const c = shiftCook(shift, t, d);
+    if (!c || done.has(c) || cooked.includes(c) || !shift.rotation.includes(c)) return;
+    const did = t.meals.some((m) => {
+      if (m.day !== d || m.status !== "done" || m.cook) return false;
+      const logged = shift.meals.find((x) => x.id === m.mealId);
+      return !!logged && !logged.vendored && logged.cook === c;
+    });
+    if (did) cooked.push(c);
+  });
+  if (!cooked.length) return shift;
+  return {
+    ...shift,
+    rotation: [...shift.rotation.filter((id) => !cooked.includes(id)), ...cooked],
+    // Pin who cooked, so the finished shift still shows them after the list moves.
+    tour: { ...t, cooks: t.days.map((_, d) => shiftCook(shift, t, d)), rotated: [...done, ...cooked] },
+  };
+}

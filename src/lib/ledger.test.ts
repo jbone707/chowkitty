@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guestDues, kittySummary, perDay, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
-import { addMeal, canRemoveMeal, chargesForDay, isConfirmedCook, mealEaters, missingMeals, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
+import { addMeal, canRemoveMeal, chargesForDay, rotationView, settleRotation, isConfirmedCook, mealEaters, missingMeals, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { cookCounts, yearWrapUp } from "./wrapup";
@@ -230,6 +230,7 @@ describe("this shift", () => {
     t.days[0] = { here: ["a", "b"], covers: [{ id: "g", forId: "c" }] };
     expect(mealEaters(s, t, t.meals[0])).toEqual(["a", "b", "g"]);
     expect(mealEaters(s, t, { ...t.meals[0], notEating: ["b"] })).toEqual(["a", "g"]);
+    expect(mealEaters(s, t, { ...t.meals[0], guests: ["v"] })).toEqual(["a", "b", "g", "v"]);
   });
   it("quick add only offers the missing meals and keeps them in order", () => {
     const t = startTour(base(), "2026-12-12", "t");
@@ -240,6 +241,32 @@ describe("this shift", () => {
     expect(addMeal(t2, 0, "lunch", "y")).toBe(t2);
     expect(canRemoveMeal(t.meals[0])).toBe(true);
     expect(canRemoveMeal({ ...t.meals[0], receipts: [{ id: "r", by: "a", amount: 100 } as never] })).toBe(false);
+  });
+  it("the cook stays on top until the shift is done, then moves to the bottom", () => {
+    const s0 = base();
+    const t = startTour(s0, "2026-12-12", "t");
+    t.cooks = ["b", null];
+    let s: Shift = { ...s0, tour: t };
+    expect(rotationView(s)).toEqual(["b", "a", "c"]);
+    // One meal logged: nothing moves yet.
+    const log = (sh: Shift, i: number, cook: string | null, vendored = false): Shift => ({
+      ...sh,
+      meals: [meal({ id: `m${i}`, cook, vendored }), ...sh.meals],
+      tour: { ...sh.tour!, meals: sh.tour!.meals.map((m, j) => (j === i ? { ...m, status: "done" as const, mealId: `m${i}` } : m)) },
+    });
+    s = settleRotation(log(s, 0, "b"));
+    expect(s.rotation).toEqual(["a", "b", "c"]);
+    expect(rotationView(s)).toEqual(["b", "a", "c"]);
+    s = settleRotation(log(log(s, 1, "b"), 2, "b"));
+    expect(s.rotation).toEqual(["a", "c", "b"]);
+    expect(rotationView(s)).toEqual(["a", "c", "b"]);
+    expect(settleRotation(s)).toBe(s);
+  });
+  it("an all-vendored shift leaves the rotation alone", () => {
+    const s0 = base();
+    const t = startTour(s0, "2026-12-12", "t");
+    const s = settleRotation({ ...s0, tour: { ...t, meals: t.meals.map((m) => ({ ...m, status: "skipped" as const })) } });
+    expect(s.rotation).toEqual(["a", "b", "c"]);
   });
   it("one cook for the whole shift, from the rotation", () => {
     const s = base();

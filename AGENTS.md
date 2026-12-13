@@ -64,6 +64,12 @@ Each shift at each station has its own kitty and one treasurer.
   (`notEating` on the planned meal; close-out starts from it). Quick add offers only the missing
   breakfast/lunch/dinner for that day (never two of one). Delete is swipe left on the row (no undo,
   no confirm); only meals with no receipts. A visible delete button is for a future desktop site only.
+  "+ Add a guest" on Who's eating adds someone for that one meal (non-crew rule applies). The
+  confirmed cook sees each meal's headcount, read-only.
+- **Cook stays on top until the shift is done** (2026-12-13, James). The rotation list shows this
+  shift's cook first ("Cooking"), then next up. The cook drops to the bottom only when every meal of
+  the shift is logged or skipped (`settleRotation`, run on every save), not per meal.
+- **Me tab past meals are the shift cook's** (2026-12-13, James): "Past meals by [cook]".
 - **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their
   set amount) straight to whoever bought the food, whatever the settle mode. Never on the tab.
 - **Money rules are per-shift treasurer settings** (2026-12-13, James: "all stations do it
@@ -73,7 +79,7 @@ Each shift at each station has its own kitty and one treasurer.
   Under a set amount the kitty pays for the food, covers overage and keeps what's under.
   Settings live behind More and are never part of the daily flow. The kitty pays for meals only.
 - **Cook rotation** (2026-12-12, James). The treasurer can pick anyone out of order (Make next);
-  logging a meal moves only that cook to the bottom. Each name shows times cooked this year.
+  the cook moves to the bottom when their shift is done. Each name shows times cooked this year.
   A **vendored** meal (bought at a restaurant) is nobody's turn and leaves the rotation alone.
 - **Round up** (2026-12-12, James). Treasurer switch, off by default: each eater's share rounds up
   to the whole dollar and the extra is owed to the kitty (shows in Settle Up as "pays the kitty").

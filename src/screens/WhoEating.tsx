@@ -1,8 +1,10 @@
+import { useState, type FormEvent } from "react";
+import { newId } from "../lib/ids";
 import { formatDate, mealKindLabel } from "../lib/format";
 import { dayDate, peopleHere } from "../lib/tour";
 import { finish, focusMeal, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
-import type { MemberId } from "../lib/types";
+import type { Member, MemberId, PlannedMeal } from "../lib/types";
 
 // Who's eating one meal. Everyone working that day is ticked; tap a name to take
 // them off (or put them back). Saves on every tap, nothing to confirm.
@@ -22,12 +24,14 @@ export function WhoEating() {
     );
   }
 
-  const here = peopleHere(shift, tour, meal.day);
+  const here = [...peopleHere(shift, tour, meal.day), ...(meal.guests ?? [])];
   const out = new Set(meal.notEating ?? []);
   const eating = here.filter((id) => !out.has(id)).length;
   const isCover = (id: MemberId) => tour.days[meal.day]?.covers.some((c) => c.id === id);
+  const isGuest = (id: MemberId) => (meal.guests ?? []).includes(id);
 
   function toggle(id: MemberId) {
+    if (isGuest(id)) return removeGuest(id);
     updateShift((s) => {
       if (!s.tour) return s;
       const meals = s.tour.meals.map((m) => {
@@ -37,6 +41,17 @@ export function WhoEating() {
       });
       return { ...s, tour: { ...s.tour, meals } };
     });
+  }
+
+  function setMeal(fn: (m: PlannedMeal) => PlannedMeal, guest?: Member) {
+    updateShift((s) => s.tour ? {
+      ...s,
+      guests: guest ? [...s.guests, guest] : s.guests,
+      tour: { ...s.tour, meals: s.tour.meals.map((m) => (m.id === meal!.id ? fn(m) : m)) },
+    } : s);
+  }
+  function removeGuest(id: MemberId) {
+    setMeal((m) => ({ ...m, guests: (m.guests ?? []).filter((g) => g !== id) }));
   }
 
   return (
@@ -60,6 +75,7 @@ export function WhoEating() {
               <span style={{ fontWeight: 600, opacity: on ? 1 : 0.45, textDecoration: on ? undefined : "line-through" }}>
                 {memberName(shift, id)}
                 {isCover(id) && <span className="small" style={{ fontWeight: 400 }}> · cover</span>}
+                {isGuest(id) && <span className="small" style={{ fontWeight: 400 }}> · guest, tap to remove</span>}
               </span>
               <span aria-hidden="true" style={{
                 width: 26, height: 26, borderRadius: 999, flexShrink: 0, display: "grid", placeItems: "center", fontSize: 15, fontWeight: 700,
@@ -69,7 +85,32 @@ export function WhoEating() {
           );
         })}
       </div>
-      <div className="small">Not working that day? Change it in Who's Working.</div>
+      <AddGuest count={(meal.guests ?? []).length} onAdd={(name) => {
+        const g = { id: newId("guest"), name, role: "Guest" };
+        setMeal((m) => ({ ...m, guests: [...(m.guests ?? []), g.id] }), g);
+      }} />
+      <div className="small">Guests eat this meal only. They pay their share that day to whoever bought the food. Not working that day? Change it in Who's Working.</div>
     </div>
+  );
+}
+
+function AddGuest({ count, onAdd }: { count: number; onAdd: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  if (!open) {
+    return <button type="button" className="btn" onClick={() => setOpen(true)}>+ Add a guest</button>;
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    onAdd(name.trim() || (count ? `Guest ${count + 1}` : "Guest"));
+    setName("");
+    setOpen(false);
+  };
+  return (
+    <form onSubmit={submit} style={{ display: "flex", gap: 8 }}>
+      <label htmlFor="guest-name" className="sr-only">Guest's name (optional)</label>
+      <input id="guest-name" className="input" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />
+      <button className="btn primary" type="submit">Add</button>
+    </form>
   );
 }

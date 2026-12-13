@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { RotationList } from "../components/RotationList";
 import { newId } from "../lib/ids";
-import { peopleHere, shiftCook } from "../lib/tour";
+import { peopleHere, rotationView, shiftCook } from "../lib/tour";
 import { finish, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { MemberId, Shift } from "../lib/types";
 
 // Who's cooking: Day 1 and Day 2 tabs so the treasurer sets the whole shift in one
-// visit. The list is the cook rotation, next up on top; drag to reorder.
+// visit. The list is the cook rotation, this shift's cook on top until the shift is done,
+// then next up; drag to reorder.
 export function CookPick() {
   const { shift, isTreasurer, updateShift } = useStore();
   usePageTitle("Who's Cooking");
@@ -123,8 +124,8 @@ export function CookPick() {
 
       <section aria-labelledby="rot-h" className="stack" style={{ gap: 6 }}>
         <h2 id="rot-h" className="eyebrow" style={{ margin: 0 }}>Cook rotation</h2>
-        <div className="small">Tap a name to pick the cook. Drag the handle to change the order.</div>
-        <RotationList items={shift.rotation} label={(id) => memberName(shift, id)}
+        <div className="small">Tap a name to pick the cook. The cook stays on top until the shift is done. Drag the handle to change the order.</div>
+        <RotationList items={rotationView(shift)} label={(id) => memberName(shift, id)}
           onMove={(next) => updateShift((s) => ({ ...s, rotation: next }))} row={(id) => nameRow(id)} />
       </section>
 
