@@ -272,7 +272,8 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
   const requests = meal.requests ?? [];
   const tourId = shift.tour?.id;
   const budget = shift.charges.filter((c) => c.tourId === tourId).reduce((a, c) => a + c.amount, 0);
-  const spent = shift.meals.filter((m) => m.tourId === tourId).reduce((a, m) => a + m.total, 0) + so;
+  const spent = shift.meals.filter((m) => m.tourId === tourId).reduce((a, m) => a + m.total, 0)
+    + (shift.tour?.meals ?? []).filter((m) => m.status === "open").reduce((a, m) => a + receiptsTotal(m), 0);
 
   function saveMenu(e: FormEvent) {
     e.preventDefault();

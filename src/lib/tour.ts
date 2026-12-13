@@ -1,5 +1,5 @@
 import { MEAL_KINDS } from "./format";
-import type { CalendarDate, Cents, Charge, MealKind, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
+import type { CalendarDate, Cents, Charge, MealKind, ShopperReceipt, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
 
 // A "tour" is one shift on duty: a 24 or a 48. It holds the roll call for each
 // day and the planned meals, in order. Everything here is pure, for testing.
@@ -180,4 +180,74 @@ export function settleRotation(shift: Shift): Shift {
 export function nextShift(shift: Shift, start: CalendarDate, id: string): Shift {
   const past = shift.tour ? [...(shift.pastTours ?? []), shift.tour] : shift.pastTours;
   return { ...shift, pastTours: past, tour: startTour(shift, start, id) };
+}
+
+/** Split an amount by weights (plates). Leftover pennies go to the first parts, so it adds up. */
+export function splitByWeight(amount: Cents, weights: number[]): Cents[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (!weights.length) return [];
+  if (sum <= 0) return splitByWeight(amount, weights.map(() => 1));
+  const parts = weights.map((w) => Math.floor((amount * w) / sum));
+  let left = amount - parts.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % parts.length) if (weights[i] > 0) { parts[i]++; left--; }
+  return parts;
+}
+
+/**
+ * Add one receipt to one or more of this shift's open meals. Several meals share it
+ * by plates: each meal's part follows how many are eating it.
+ */
+export function addReceiptTo(shift: Shift, mealIds: string[], entry: Omit<ShopperReceipt, "group" | "full">): Shift {
+  const t = shift.tour;
+  if (!t || !mealIds.length) return shift;
+  const meals = t.meals.filter((m) => mealIds.includes(m.id) && m.status === "open");
+  if (!meals.length) return shift;
+  const single = meals.length === 1;
+  const parts = single ? [entry.amount] : splitByWeight(entry.amount, meals.map((m) => mealEaters(shift, t, m).length));
+  const byId = new Map(meals.map((m, i) => [m.id, parts[i]]));
+  return {
+    ...shift,
+    tour: {
+      ...t,
+      meals: t.meals.map((m) => byId.has(m.id)
+        ? { ...m, receipts: [...m.receipts, single ? { ...entry } : { ...entry, id: `${entry.id}_${m.id}`, amount: byId.get(m.id)!, group: entry.id, full: entry.amount }] }
+        : m),
+    },
+  };
+}
+
+/**
+ * Keep shared receipts split by plates as who's eating changes. Only meals not closed
+ * out yet move; a closed meal keeps the part it was logged with.
+ */
+export function resplitReceipts(shift: Shift): Shift {
+  const t = shift.tour;
+  if (!t) return shift;
+  const groups = new Map<string, { full: Cents; open: string[] }>();
+  for (const m of t.meals) for (const r of m.receipts) {
+    if (!r.group || r.full == null) continue;
+    const g = groups.get(r.group) ?? { full: r.full, open: [] };
+    if (m.status === "open") g.open.push(m.id);
+    else g.full -= r.amount;
+    groups.set(r.group, g);
+  }
+  let changed = false;
+  const want = new Map<string, Cents>();
+  for (const [gid, g] of groups) {
+    const open = t.meals.filter((m) => g.open.includes(m.id));
+    const parts = splitByWeight(Math.max(0, g.full), open.map((m) => mealEaters(shift, t, m).length));
+    open.forEach((m, i) => want.set(gid + "|" + m.id, parts[i]));
+  }
+  const meals = t.meals.map((m) => {
+    if (m.status !== "open") return m;
+    let touched = false;
+    const receipts = m.receipts.map((r) => {
+      const v = r.group ? want.get(r.group + "|" + m.id) : undefined;
+      if (v == null || v === r.amount) return r;
+      touched = changed = true;
+      return { ...r, amount: v };
+    });
+    return touched ? { ...m, receipts } : m;
+  });
+  return changed ? { ...shift, tour: { ...t, meals } } : shift;
 }

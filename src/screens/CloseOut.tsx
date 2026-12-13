@@ -134,7 +134,7 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
             <div className="row" key={r.id} style={{ padding: "10px 14px", borderBottom: "1px solid var(--line-soft)" }}>
               <div>
                 <div style={{ fontWeight: 600 }}>{memberName(shift, r.by)}</div>
-                <div className="small">{r.receipt?.store || "Typed in"}</div>
+                <div className="small">{r.receipt?.store || "Typed in"}{r.full ? ` · this meal's share of ${formatMoney(r.full)}` : ""}</div>
               </div>
               <div className="num" style={{ fontWeight: 600 }}>{formatMoney(r.amount)}</div>
             </div>

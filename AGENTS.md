@@ -81,6 +81,10 @@ Each shift at each station has its own kitty and one treasurer.
   next shift"; older meals group by day). Green ✓ done and paid; yellow ! someone owes or one thing
   to fix; red × two or more things to fix (meal never closed out, meal with no receipt, cover never
   paid). Payments clear the oldest debts first. Logic in `src/lib/history.ts`.
+- **Add a receipt** (2026-12-13, James). Typing the total is enough; scanning is optional. A
+  receipt is for all of the shift's open meals ("All meals") unless meals are picked. One receipt
+  across several meals is shared by plates (how many eat each); open meals re-split as who's eating
+  changes (`resplitReceipts`), closed meals keep their part.
 - **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their
   set amount) straight to whoever bought the food, whatever the settle mode. Never on the tab.
 - **Money rules are per-shift treasurer settings** (2026-12-13, James: "all stations do it

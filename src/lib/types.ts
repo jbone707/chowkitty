@@ -73,8 +73,13 @@ export interface Meal {
 export interface ShopperReceipt {
   id: string;
   by: MemberId;
+  /** This meal's part of the receipt. */
   amount: Cents;
   receipt: Receipt | null;
+  /** One receipt for several meals: the same group id on each, split by plates. */
+  group?: string;
+  /** The whole receipt's total when it's split across meals. */
+  full?: Cents;
 }
 
 /** A meal on this shift's plan: who cooks, receipts so far, and where it stands. */

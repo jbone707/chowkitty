@@ -75,7 +75,7 @@ export function ReceiptScan({ today, onChange }: { today: string; onChange: (r: 
         <input type="file" accept="image/*" capture="environment" onChange={(e) => onPhoto(e.target.files?.[0])} />
         <ReceiptIcon />
         <span>
-          <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>Scan the receipt</span>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>Scan the receipt <span style={{ fontWeight: 400, fontSize: 14 }}>(optional)</span></span>
           <span className="small" style={{ display: "block", fontSize: 13, marginTop: 2 }}>
             We'll fill in the total for you.
             {receiptIsSample && " In this preview, any photo shows a sample receipt."}

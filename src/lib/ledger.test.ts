@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guestDues, kittySummary, perDay, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
-import { addMeal, canRemoveMeal, chargesForDay, rotationView, settleRotation, isConfirmedCook, mealEaters, missingMeals, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
+import { addMeal, addReceiptTo, canRemoveMeal, resplitReceipts, splitByWeight, chargesForDay, rotationView, settleRotation, isConfirmedCook, mealEaters, missingMeals, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { checkShifts, moveShiftDates } from "./history";
@@ -408,5 +408,34 @@ describe("shift calendar", () => {
     const moved = moveShiftDates(s, "2026-12-11");
     expect(moved.tour!.start).toBe("2026-12-11");
     expect(moved.meals.map((m) => m.date)).toEqual(["2026-12-11", "2026-12-01"]);
+  });
+});
+
+describe("receipts for several meals", () => {
+  it("splits by plates, pennies add up", () => {
+    expect(splitByWeight(1000, [3, 3, 3])).toEqual([334, 333, 333]);
+    expect(splitByWeight(9000, [8, 1])).toEqual([8000, 1000]);
+    expect(splitByWeight(100, [0, 0])).toEqual([50, 50]);
+  });
+  it("one receipt for all meals is shared by how many eat each, and follows changes", () => {
+    const base = shift([], { plan: [["lunch", "dinner"]] });
+    const t = startTour(base, "2026-12-12", "t");
+    t.meals[0].notEating = ["c"]; // 2 at lunch, 3 at dinner
+    let s = addReceiptTo({ ...base, tour: t }, t.meals.map((m) => m.id), { id: "r", by: "a", amount: 5000, receipt: null });
+    expect(s.tour!.meals.map((m) => m.receipts[0].amount)).toEqual([2000, 3000]);
+    expect(s.tour!.meals[0].receipts[0]).toMatchObject({ group: "r", full: 5000 });
+    // c joins lunch after all: now 3 and 3.
+    s = resplitReceipts({ ...s, tour: { ...s.tour!, meals: s.tour!.meals.map((m, i) => (i === 0 ? { ...m, notEating: [] } : m)) } });
+    expect(s.tour!.meals.map((m) => m.receipts[0].amount)).toEqual([2500, 2500]);
+    // Once lunch is closed out it keeps its part; only open meals move.
+    s = { ...s, tour: { ...s.tour!, meals: s.tour!.meals.map((m, i) => (i === 0 ? { ...m, status: "done" as const } : { ...m, notEating: ["c"] })) } };
+    expect(resplitReceipts(s).tour!.meals.map((m) => m.receipts[0].amount)).toEqual([2500, 2500]);
+  });
+  it("one meal picked keeps the whole receipt on it", () => {
+    const base = shift([], { plan: [["lunch", "dinner"]] });
+    const t = startTour(base, "2026-12-12", "t");
+    const s = addReceiptTo({ ...base, tour: t }, [t.meals[1].id], { id: "r", by: "a", amount: 4200, receipt: null });
+    expect(s.tour!.meals.map((m) => m.receipts.length)).toEqual([0, 1]);
+    expect(s.tour!.meals[1].receipts[0]).toEqual({ id: "r", by: "a", amount: 4200, receipt: null });
   });
 });
