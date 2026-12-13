@@ -10,6 +10,7 @@ export function formatMoney(cents: Cents): string {
 }
 
 /** A balance with its sign: what someone owes shows as -$12.50 (James, 2026-12-13). */
+// No minus where the words already say it is owed ("You owe", "Still owed"): James, 2026-12-13.
 export function formatSigned(cents: Cents): string {
   return (cents < 0 ? "-" : "") + formatMoney(cents);
 }

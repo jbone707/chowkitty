@@ -134,3 +134,4 @@ wrap-up. Say "pays them back", not "reimburse", on screen.
 - The demo is a month of 48s (every sixth day) with 1-2 covers a day. Bump DEMO_VERSION in seed.ts when the demo changes; older preview saves are replaced on load.
 - Update (James, 2026-12-13): This Shift's Still owes is this shift only; regulars' unpaid earlier shifts are on This Month ("Unpaid from earlier shifts", Mark paid there). Amounts someone owes show in red with a minus (-$12.50). Not-on-shift rows show meals and the date, not who they pay. Crew have no Settle Up tab or link: settling is the treasurer's job.
 - Update (James, 2026-12-13): off-shift rows on This Shift show this shift's total and the overall total; Mark paid can pay just this shift or all. Regular rows note their overall owed; paying it is on This Month.
+- Update (James, 2026-12-13): no minus sign when the words already say it's owed ("You owe $X", "Still owed", "Owed for"). Red stays. Minus only on bare amounts.

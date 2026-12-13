@@ -65,7 +65,7 @@ export function Balance() {
         {!monthly && tour && (
           <div style={{ gridColumn: "1 / -1", borderTop: "1px solid var(--line-soft)", paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <div className="eyebrow">Still owed this shift</div>
-            <div className="big num" style={{ fontSize: 22, color: stillOwed ? "var(--red)" : "var(--green-ink)" }}>{formatSigned(-stillOwed)}</div>
+            <div className="big num" style={{ fontSize: 22, color: stillOwed ? "var(--red)" : "var(--green-ink)" }}>{formatMoney(stillOwed)}</div>
           </div>
         )}
       </section>
@@ -381,7 +381,7 @@ function MonthTop() {
   return (
     <div>
       <div className="eyebrow">Owed for {formatMonth(month).split(" ")[0]}</div>
-      <div className="big num" style={{ fontSize: 26, color: owedTotal ? "var(--red)" : undefined }}>{formatSigned(-owedTotal)}</div>
+      <div className="big num" style={{ fontSize: 26, color: owedTotal ? "var(--red)" : undefined }}>{formatMoney(owedTotal)}</div>
       <div className="small">earlier shifts and dues</div>
     </div>
   );
