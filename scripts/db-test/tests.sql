@@ -186,7 +186,12 @@ select t.as_user('');
 select t.refused($$select * from public.search_people('Bo')$$, '42501', 'signed-out phones cannot search');
 select t.ok((select person_name = 'Gus H.' from public.person_invite_info(current_setting('t.pinv'))), 'the sign-in screen can read a general invite');
 set role authenticated;
+select t.as_user('tA');
+select t.ok(t.save(current_setting('t.a')::uuid, $$jsonb_set($1, '{members}', ($1 -> 'members') || '[{"id":"c","name":"Cal B."}]')$$) > 0, 'treasurer puts Cal back on the crew');
+select set_config('t.inv3', public.create_invite(current_setting('t.a')::uuid, 'c'), false);
 select t.as_user('cA');
+select t.ok(public.accept_invite(current_setting('t.inv3')) = current_setting('t.a')::uuid, 'Cal joins again');
+select t.ok((select count(*) from public.search_people('Gus')) = 1, 'crew can search too');
 select t.refused(format('select public.invite_person(%L, ''Zed'')', current_setting('t.a')), '42501', 'crew cannot send a general invite');
 
 reset role;
