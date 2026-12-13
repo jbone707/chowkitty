@@ -95,7 +95,9 @@ end
 $$;
 
 -- Treasurer: a general invite for someone who isn't in the list yet.
-create function public.invite_person(p_shift uuid, p_name text) returns text
+-- Gives back the link's token and the new person's id, so the shift can remember who it is.
+create function public.invite_person(p_shift uuid, p_name text)
+returns table (token text, person_id uuid)
 language plpgsql security definer set search_path = '' as $$
 declare
   s public.shifts;
@@ -120,7 +122,7 @@ begin
   v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
   insert into public.person_invites (token, person_id, shift_id, created_by)
   values (v_token, v_person, p_shift, auth.uid());
-  return v_token;
+  return query select v_token, v_person;
 end
 $$;
 
@@ -215,4 +217,4 @@ end
 $$;
 
 -- ledger: everything above this line is hashed (scripts/migration-hash.mjs)
-insert into public.migration_ledger (name, sha256) values ('0003_people', 'b6a341986fc1e5ca8f37bd63bc7e2e7c4d52958aeb0cea06f03a2669e074cf3e');
+insert into public.migration_ledger (name, sha256) values ('0003_people', 'c052ea6c0b834819582fb5aba6b3ff9644349297a9c243fbd57b232c53f3c0fc');

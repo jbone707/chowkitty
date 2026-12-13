@@ -187,3 +187,64 @@ export async function removeAccess(shiftId: string, memberId: MemberId): Promise
   const { error } = await need().rpc("remove_access", { p_shift: shiftId, p_member: memberId });
   if (error) throw error;
 }
+
+// ------------------------------------------------------------------ the department's people (0003)
+
+export interface Person {
+  id: string;
+  name: string;
+  /** Their home station and shift, like "Station 11 B Shift", to tell two Mikes apart. */
+  home: string | null;
+}
+
+/** Firefighters in the department whose name starts with what's typed. Names only. */
+export async function searchPeople(query: string): Promise<Person[]> {
+  const { data, error } = await need().rpc("search_people", { p_query: query });
+  if (error) throw error;
+  return (data as Person[] | null) ?? [];
+}
+
+/** A general invite for someone who isn't in the department's list yet. */
+export async function invitePerson(shiftId: string, name: string): Promise<{ link: string; personId: string }> {
+  const { data, error } = await need().rpc("invite_person", { p_shift: shiftId, p_name: name });
+  if (error) throw error;
+  const row = (data as { token: string; person_id: string }[] | null)?.[0];
+  if (!row) throw new Error("No invite came back.");
+  return { link: inviteLink(row.token), personId: row.person_id };
+}
+
+export interface PersonInviteInfo {
+  personName: string;
+  fromShift: string | null;
+  status: "ok" | "used" | "expired";
+}
+
+export async function personInviteInfo(token: string): Promise<PersonInviteInfo | null> {
+  const { data, error } = await need().rpc("person_invite_info", { p_token: token });
+  if (error) throw error;
+  const row = (data as { person_name: string; from_shift: string | null; status: PersonInviteInfo["status"] }[] | null)?.[0];
+  return row ? { personName: row.person_name, fromShift: row.from_shift, status: row.status } : null;
+}
+
+export async function acceptPersonInvite(token: string): Promise<void> {
+  const { error } = await need().rpc("accept_person_invite", { p_token: token });
+  if (error) throw error;
+}
+
+/** Send a link with the phone's share sheet, or copy it. Says what happened, or throws a sentence. */
+export async function shareLink(link: string, text: string): Promise<"shared" | "copied"> {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Chowkitty", text: `${text} ${link}` });
+      return "shared";
+    } catch {
+      // Closed the share sheet: copy instead.
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    return "copied";
+  } catch {
+    throw new Error("Couldn't copy. Press and hold the link to copy it.");
+  }
+}

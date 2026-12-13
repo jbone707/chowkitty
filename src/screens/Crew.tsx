@@ -1,3 +1,4 @@
+import { NameField, type Picked } from "../components/NameField";
 import { useState, type FormEvent } from "react";
 import { formatDate, initials } from "../lib/format";
 import { activeCoTreasurers } from "../lib/roles";
@@ -17,6 +18,7 @@ export function Crew({ part }: { part: "people" | "preview" }) {
   const { shift, data, today, isTreasurer, isMain, updateShift, setData, resetDemo } = useStore();
   usePageTitle(part === "preview" ? "Preview tools" : "Settings");
   const [name, setName] = useState("");
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [role, setRole] = useState("");
   const [nameErr, setNameErr] = useState("");
   const [coWho, setCoWho] = useState("");
@@ -30,13 +32,21 @@ export function Crew({ part }: { part: "people" | "preview" }) {
   function addMember(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return setNameErr("Enter their name, like Alex P.");
+    addMemberFrom(picked ?? { name: name.trim() });
+  }
+
+  // Picked from the department's list: they're the same person everywhere.
+  function addMemberFrom(p: Picked) {
+    const already = p.personId ? shift.members.find((m) => m.personId === p.personId) : undefined;
+    if (already) return setNameErr(`${already.name} is already on the crew.`);
     setNameErr("");
     const id = newId("member");
     updateShift((s) => {
-      const members = [...s.members, { id, name: name.trim(), role: role.trim() || "Crew" }];
+      const members = [...s.members, { id, name: p.name, role: role.trim() || "Crew", ...(p.personId ? { personId: p.personId } : {}) }];
       return { ...s, members, rotation: syncRotation(s.rotation, members.map((m) => m.id)) };
     });
     setName("");
+    setPicked(null);
     setRole("");
   }
 
@@ -88,10 +98,8 @@ export function Crew({ part }: { part: "people" | "preview" }) {
           <More label="Add someone to the crew">
             <form className="card form-card" onSubmit={addMember} noValidate>
               <div className="small">{cloud ? "After you add them, open Everyone on the crew list and tap Invite next to their name." : "On a sample station, people are added by name only."}</div>
-              <div className="field">
-                <label htmlFor="m-name">Name</label>
-                <input id="m-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-              </div>
+              <NameField id="m-name" label="Name" value={name} onChange={(v) => { setName(v); setPicked(null); }}
+                picked={picked !== null} onPick={(p) => { setPicked(p); setName(p.name); setNameErr(""); }} />
               <div className="field">
                 <label htmlFor="m-role">Role <span className="hint">optional</span></label>
                 <input id="m-role" className="input" value={role} onChange={(e) => setRole(e.target.value)} autoComplete="off" />

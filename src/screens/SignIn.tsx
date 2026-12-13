@@ -57,9 +57,17 @@ export function SignIn({ join }: { join: string | null }) {
   const [code, setCode] = useState("");
   usePageTitle(sentTo ? "Check Your Email" : "Sign In");
 
+  const [general, setGeneral] = useState<api.PersonInviteInfo | null>(null);
+
   useEffect(() => {
     if (!join) return;
-    api.inviteInfo(join).then(setInvite).catch(() => setInvite(null));
+    api.inviteInfo(join)
+      .then(async (i) => {
+        setInvite(i);
+        // Not a shift invite: maybe a general invite to Chowkitty.
+        if (!i) setGeneral(await api.personInviteInfo(join));
+      })
+      .catch(() => setInvite(null));
   }, [join]);
 
   useEffect(() => {
@@ -102,6 +110,9 @@ export function SignIn({ join }: { join: string | null }) {
     ? `You're invited to join ${invite.station} ${invite.shiftName} as ${invite.memberName}.`
     : invite?.status === "used" ? "That invite link was already used. Sign in if it was you, or ask your treasurer for a new one."
     : invite?.status === "expired" ? "That invite link ran out. Ask your treasurer for a new one."
+    : general?.status === "ok" ? `Hi ${general.personName.split(" ")[0]}. ${general.fromShift ?? "A treasurer"} invited you to Chowkitty, the meal kitty app. Sign in with your email to join.`
+    : general?.status === "used" ? "That invite link was already used. Sign in if it was you."
+    : general?.status === "expired" ? "That invite link ran out. Ask for a new one."
     : null;
 
   if (sentTo) {
@@ -156,7 +167,7 @@ export function SignIn({ join }: { join: string | null }) {
 }
 
 /** Signed in but on no shift yet: start one as its treasurer. */
-export function StartShift({ problem, onCreated }: { problem: string; onCreated: (id: string) => void }) {
+export function StartShift({ problem, welcome = false, onCreated }: { problem: string; welcome?: boolean; onCreated: (id: string) => void }) {
   const { email, signOut, trySample } = useAccount();
   const [station, setStation] = useState("");
   const [name, setName] = useState("");
@@ -194,6 +205,11 @@ export function StartShift({ problem, onCreated }: { problem: string; onCreated:
         <p className="lede">You'll be the treasurer. Then add your crew and send each of them an invite link.</p>
       </div>
       {problem && <div className="error" role="alert">{problem}</div>}
+      {welcome && (
+        <div className="card" style={{ padding: 16 }} role="status">
+          You're signed up. Treasurers can find you by name now. When your own shift's treasurer sends you an invite link, open it to see your crew's books. Or, if you run your shift's kitty, start it below.
+        </div>
+      )}
       <div className="small">Got an invite link from your treasurer? Open it on this phone to join your crew instead.</div>
       <form className="card form-card" onSubmit={create} noValidate>
         <div className="field">

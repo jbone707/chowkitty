@@ -20,6 +20,8 @@ export interface CloudShift {
   clearNote: () => void;
   invite: (memberId: MemberId) => Promise<string>;
   removeAccess: (memberId: MemberId) => Promise<void>;
+  /** A general invite for someone new to Chowkitty (not access to this shift). */
+  invitePerson: (name: string) => Promise<{ link: string; personId: string }>;
 }
 
 const CloudCtx = createContext<CloudShift | null>(null);
@@ -120,6 +122,7 @@ export function CloudStoreProvider({ shiftId, userId, first, meId, children, onG
     note,
     clearNote: () => books.clearNote(),
     invite: (memberId) => api.createInvite(shiftId, memberId),
+    invitePerson: (name) => api.invitePerson(shiftId, name),
     removeAccess: async (memberId) => {
       await api.removeAccess(shiftId, memberId);
       await refreshJoined();

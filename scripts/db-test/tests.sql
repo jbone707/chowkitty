@@ -163,7 +163,7 @@ select t.ok((select count(*) from public.search_people('%')) = 0, 'a wildcard is
 select t.ok((select count(*) from public.search_people('Tess')) = 1, 'people already signed in are in the list');
 select t.refused($$select * from public.people$$, '42501', 'the people table itself is not readable');
 select t.refused($$select * from public.person_invites$$, '42501', 'general invites are not readable');
-select set_config('t.pinv', public.invite_person(current_setting('t.a')::uuid, '  Gus H. '), false);
+select set_config('t.pinv', (select token from public.invite_person(current_setting('t.a')::uuid, '  Gus H. ')), false);
 select t.ok((select person_name = 'Gus H.' and from_shift = 'Station 7 C Shift' and status = 'ok' from public.person_invite_info(current_setting('t.pinv'))), 'general invite says who it is for');
 select t.ok((select count(*) from public.search_people('gus')) = 1, 'someone invited shows up in search before they join');
 select t.refused(format('select public.invite_person(%L, '''')', current_setting('t.a')), '22023', 'a general invite needs a name');

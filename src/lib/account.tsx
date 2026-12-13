@@ -79,6 +79,8 @@ export function AccountRoot({ children }: { children: ReactNode }) {
   const [shifts, setShifts] = useState<api.MyShift[] | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [problem, setProblem] = useState("");
+  // Joined through a general invite: signed up, but no shift's books yet.
+  const [welcome, setWelcome] = useState(false);
   const [pick, setPick] = useState<string | null>(() => readFlag(LAST));
 
   // An invite link always means "join", even on a phone that was showing the samples.
@@ -115,7 +117,16 @@ export function AccountRoot({ children }: { children: ReactNode }) {
           setPick(id);
           writeFlag(LAST, id);
         } catch (e) {
-          setProblem(api.friendly(e));
+          // Not a shift invite: it may be a general invite to Chowkitty.
+          if ((e as { code?: string }).code !== "P0002") setProblem(api.friendly(e));
+          else {
+            try {
+              await api.acceptPersonInvite(join);
+              setWelcome(true);
+            } catch (x) {
+              setProblem(api.friendly(x));
+            }
+          }
         }
         writeFlag(JOIN, null);
         setJoin(null);
@@ -190,7 +201,7 @@ export function AccountRoot({ children }: { children: ReactNode }) {
   else if (session === undefined) body = <Loading />;
   else if (!session) body = <SignIn join={join} />;
   else if (shifts === null || (join && !problem)) body = <Joining />;
-  else if (!shifts.length) body = <StartShift problem={problem} onCreated={(id) => { writeFlag(LAST, id); setPick(id); void loadShifts(); }} />;
+  else if (!shifts.length) body = <StartShift problem={problem} welcome={welcome} onCreated={(id) => { writeFlag(LAST, id); setPick(id); void loadShifts(); }} />;
   else if (!open) body = problem ? <StartShift problem={problem} onCreated={() => void loadShifts()} /> : <Loading />;
   else body = (
     <CloudStoreProvider key={open.shiftId} shiftId={open.shiftId} userId={userId!} first={open.first} meId={open.meId}

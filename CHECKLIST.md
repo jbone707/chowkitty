@@ -18,4 +18,5 @@ Parked: Stripe, chowkitty.com hookup (v2).
    2026-12-13: Supabase project made, 0001 and 0002 applied and checked, app built; James signed
    in on the preview and runs Station 5 A Shift as treasurer (PR from
    `claude/project-thread-n9idl3`). Left: two-phone walk on the preview; Resend on chowkitty.com
-   so invites reach people outside the Supabase team.
+   so invites reach people outside the Supabase team. 0003 (find people by name, general invite)
+   built and tested locally; James runs it next.

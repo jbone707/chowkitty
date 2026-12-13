@@ -56,6 +56,13 @@ Each shift at each station has its own kitty and one treasurer.
   `start_options`, and the database refuses anything else. One kitty per station and shift; a
   second person picking a taken one is told to ask its treasurer for an invite. A shift's station
   and shift can't be renamed. A department recap is later work; isolation is unchanged.
+- **People directory, whole department, names only** (2026-12-13, James chose it). Typing a name
+  for a cover, guest, guest cook or new crew member suggests people this shift had before, then
+  anyone signed in to the department (`search_people`: name and home station and shift, nothing
+  else, signed-in people only). Picking one stores `personId` on the member or guest. An unknown name
+  gets "Invite [first]" (treasurer only): a general invite (`invite_person`, 30 days, one use) that
+  signs them up to the department and does NOT open the inviting shift's books. Every shift's books
+  stay isolated; `public.people` is reachable only through those functions (0003).
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
 - **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { NameField, type Picked } from "../components/NameField";
 import { newId } from "../lib/ids";
 import { formatDate, mealKindLabel } from "../lib/format";
 import { dayDate, peopleHere } from "../lib/tour";
@@ -85,8 +86,9 @@ export function WhoEating() {
           );
         })}
       </div>
-      <AddGuest count={(meal.guests ?? []).length} onAdd={(name) => {
-        const g = { id: newId("guest"), name, role: "Guest" };
+      <AddGuest count={(meal.guests ?? []).length} known={shift.guests.filter((g) => !here.includes(g.id))} onAdd={(p) => {
+        if (p.localId) return setMeal((m) => ({ ...m, guests: [...(m.guests ?? []), p.localId!] }));
+        const g: Member = { id: newId("guest"), name: p.name, role: "Guest", ...(p.personId ? { personId: p.personId } : {}) };
         setMeal((m) => ({ ...m, guests: [...(m.guests ?? []), g.id] }), g);
       }} />
       <div className="small">Guests eat this meal only. They pay their share that day to whoever bought the food. Not working that day? Change it in Who's Working.</div>
@@ -94,22 +96,25 @@ export function WhoEating() {
   );
 }
 
-function AddGuest({ count, onAdd }: { count: number; onAdd: (name: string) => void }) {
+function AddGuest({ count, known, onAdd }: { count: number; known: Member[]; onAdd: (p: Picked) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   if (!open) {
     return <button type="button" className="btn" onClick={() => setOpen(true)}>+ Add a guest</button>;
   }
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onAdd(name.trim() || (count ? `Guest ${count + 1}` : "Guest"));
+  const add = (p: Picked) => {
+    onAdd(p);
     setName("");
     setOpen(false);
   };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    add({ name: name.trim() || (count ? `Guest ${count + 1}` : "Guest") });
+  };
   return (
-    <form onSubmit={submit} style={{ display: "flex", gap: 8 }}>
-      <label htmlFor="guest-name" className="sr-only">Guest's name (optional)</label>
-      <input id="guest-name" className="input" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />
+    <form onSubmit={submit} className="stack" style={{ gap: 8 }}>
+      <NameField id="guest-name" label="Guest's name (optional)" hideLabel placeholder="Name (optional)" value={name} onChange={setName}
+        known={known} onPick={add} autoFocus />
       <button className="btn primary" type="submit">Add</button>
     </form>
   );
