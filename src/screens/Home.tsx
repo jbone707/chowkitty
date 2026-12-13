@@ -106,27 +106,7 @@ export function Home() {
         </section>
       )}
 
-      {tour.days.map((d, i) => {
-        const meals = tour.meals.filter((m) => m.day === i);
-        const covers = d.covers.length;
-        return (
-          <section key={i} aria-label={`Day ${i + 1}`}>
-            <div className="section-head">
-              <h2 className="eyebrow" style={{ margin: 0 }}>Day {i + 1} · {formatDate(dayDate(tour, i), today)}</h2>
-              <span className="small">
-                {d.here ? `${d.here.length} here${covers ? ` + ${plural(covers, "cover")}` : ""}` : "Roll call to come"}
-              </span>
-            </div>
-            <div className="list">
-              {meals.map((m) => <MealRow key={m.id} meal={m} cook={cooks.get(m.id) ?? null} isNext={m.id === next?.id} />)}
-            </div>
-          </section>
-        );
-      })}
-      {peopleHere(shift, tour, day).length === 0 && <div className="small">Nobody is checked in yet.</div>}
-
-      <CookOrder />
-
+      {/* The cook's past meals sit up by the announcement, even before the cook is confirmed (James, 2026-12-13). */}
       {shiftCookId && (
         <More label={shiftCookId === me ? "Your past meals" : `Past meals by ${memberName(shift, shiftCookId)}`}>
           {pastByCook.length ? (
@@ -149,6 +129,28 @@ export function Home() {
           )}
         </More>
       )}
+
+      {tour.days.map((d, i) => {
+        const meals = tour.meals.filter((m) => m.day === i);
+        const covers = d.covers.length;
+        return (
+          <section key={i} aria-label={`Day ${i + 1}`}>
+            <div className="section-head">
+              <h2 className="eyebrow" style={{ margin: 0 }}>Day {i + 1} · {formatDate(dayDate(tour, i), today)}</h2>
+              <span className="small">
+                {d.here ? `${d.here.length} here${covers ? ` + ${plural(covers, "cover")}` : ""}` : "Roll call to come"}
+              </span>
+            </div>
+            <div className="list">
+              {meals.map((m) => <MealRow key={m.id} meal={m} cook={cooks.get(m.id) ?? null} isNext={m.id === next?.id} />)}
+            </div>
+          </section>
+        );
+      })}
+      {peopleHere(shift, tour, day).length === 0 && <div className="small">Nobody is checked in yet.</div>}
+
+      <CookOrder />
+
     </div>
   );
 }
