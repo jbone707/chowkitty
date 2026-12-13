@@ -332,7 +332,7 @@ function ShiftRows() {
               const both = nowAmt > 0 && nowAmt < t.amount;
               return (
                 <PayRow key={t.from + t.to} visitor={visitorTag} name={memberName(shift, t.from)} amount={t.amount} paid={false}
-                  note={`${nowAmt ? `This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · ` : ""}Since ${t.since === today ? "today" : formatDate(t.since, today)}`}
+                  note={`${nowAmt ? `This shift ${formatSigned(-nowAmt)} · ` : ""}${nowAmt && nowAmt !== t.amount ? `overall ${formatSigned(-t.amount)} · ` : ""}Since ${t.since === today ? "today" : formatDate(t.since, today)}`}
                   choices={both ? [{ label: `This shift ${formatMoney(nowAmt)}`, run: () => payDues(nowDues) }, { label: `All ${formatMoney(t.amount)}`, run: () => payDues(t.dues) }] : undefined}
                   onPaid={() => payDues(t.dues)}
                   onUndo={() => undefined} />
@@ -402,8 +402,10 @@ function MonthList() {
   const totals = totalOwed(shift);
   const tabs = coverTabs(shift);
   const tour = shift.tour;
+  // What their meals came to this month: shares of the receipts, or their set amounts.
   const ate = (id: MemberId) => shift.meals.filter((m) => monthOf(m.date) === month && !m.kittyReimbursed && m.payer !== "kitty")
-    .reduce((a, m) => a + (mealShares(m, isCrew).shares.get(id) ?? 0), 0);
+    .reduce((a, m) => a + (mealShares(m, isCrew).shares.get(id) ?? 0), 0)
+    + shift.charges.filter((c) => c.memberId === id && monthOf(c.date) === month).reduce((a, c) => a + c.amount, 0);
   const paidIn = (id: MemberId) => shift.settlements.filter((x) => x.from === id && monthOf(x.date) === month).reduce((a, x) => a + x.amount, 0);
   const tabId = `tab:${month}`;
   const [tabOrder] = useState(() => [...shift.members].sort((a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0)).map((m) => m.id));
@@ -434,7 +436,7 @@ function MonthList() {
           const nowAmt = tour ? t.dues.filter((d) => d.date >= tour.start).reduce((a, d) => a + d.amount, 0) : 0;
           return (
             <PayRow key={t.from + t.to} visitor={`Not on ${shift.name}`} name={memberName(shift, t.from)} amount={t.amount} paid={false}
-              note={`${nowAmt ? `This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · ` : ""}Since ${t.since === today ? "today" : formatDate(t.since, today)}`}
+              note={`${nowAmt ? `This shift ${formatSigned(-nowAmt)} · ` : ""}${nowAmt && nowAmt !== t.amount ? `overall ${formatSigned(-t.amount)} · ` : ""}Since ${t.since === today ? "today" : formatDate(t.since, today)}`}
               onPaid={() => payDues(t.dues)} onUndo={() => undefined} />
           );
         })}
@@ -445,7 +447,7 @@ function MonthList() {
           return (
             <PayRow key={m.id} name={m.name} amount={Math.abs(v)} owedBack={v < 0}
               paid={v === 0 && done.length > 0} paidAmount={done.reduce((a, x) => a + x.amount, 0)}
-              note={`${here ? `This shift ${here > 0 ? formatSigned(-here) : "+" + formatMoney(here)} · ` : ""}ate ${formatMoney(ate(m.id))}, paid ${formatMoney(paidIn(m.id))} in ${formatMonth(month).split(" ")[0]}`}
+              note={`${here ? `This shift ${here > 0 ? formatSigned(-here) : "+" + formatMoney(here)} · ` : ""}meals ${formatMoney(ate(m.id))}, paid ${formatMoney(paidIn(m.id))} in ${formatMonth(month).split(" ")[0]}`}
               onPaid={() => payAll(m.id, v)} onUndo={() => undoAll(m.id)} />
           );
         })}

@@ -1,3 +1,4 @@
+import { formatMoney } from "./format";
 import { crewCheck, guestDues, mealNet, netBalances, type Due } from "./ledger";
 import { dayDate, mealEaters, pennyOrder, pennyStart, receiptsTotal } from "./tour";
 import type { Cents, Meal, MemberId, PlannedMeal, Settlement, Shift, Tour } from "./types";
@@ -30,7 +31,12 @@ export function shiftOwed(shift: Shift): Map<MemberId, Cents> {
     ...t.meals.filter((p) => p.status === "open" && p.receipts.length).map((p) => draftMeal(shift, t, p)),
   ];
   for (const m of meals) for (const [id, v] of mealNet(m, isCrew)) add(id, -v);
-  for (const c of shift.charges) if (c.tourId === t.id && c.to) add(c.memberId, c.amount);
+  for (const c of shift.charges) {
+    if (c.tourId !== t.id || !c.to) continue;
+    // A regular owes their set amount. A cover pays the shopper, who then owes the kitty that much.
+    if (isCrew(c.memberId)) add(c.memberId, c.amount);
+    else if (c.to !== "kitty" && coverPaid(shift, c.id, c.memberId)) add(c.to, c.amount);
+  }
   for (const a of shift.adjustments ?? []) if (a.tourId === t.id) add(a.memberId, a.amount);
   for (const s of shift.settlements) {
     // Money from covers to the shopper is already in mealNet.
@@ -40,6 +46,10 @@ export function shiftOwed(shift: Shift): Map<MemberId, Cents> {
   }
   return out;
 }
+
+/** A cover's set amount counts against the shopper only once the cover has paid them. */
+export const coverPaid = (shift: Shift, chargeId: string, from: MemberId) =>
+  shift.settlements.some((s) => s.mealId === chargeId && s.from === from);
 
 /** A payment belongs to this shift when it was marked on it, or (older ones) made since it started. */
 const inTour = (s: Settlement, t: Tour) => (s.tourId ? s.tourId === t.id : s.date >= t.start);
@@ -120,6 +130,9 @@ export function owedReasons(shift: Shift): Map<MemberId, string> {
     const ate = meals.filter((x) => x.eaters.includes(m.id)).length;
     if (meals.length && ate < meals.length) parts.push(`ate ${ate} of ${meals.length} meals`);
     if ((shift.adjustments ?? []).some((a) => a.tourId === t.id && a.memberId === m.id)) parts.push("amount changed by hand");
+    // Set amount: covers pay the shopper, who turns that cash in to the kitty.
+    const held = shift.charges.filter((c) => c.tourId === t.id && c.to === m.id && c.memberId !== m.id && coverPaid(shift, c.id, c.memberId)).reduce((a, c) => a + c.amount, 0);
+    if (held) parts.push(`Includes ${formatMoney(held)} from covers to turn in`);
     if (parts.length) out.set(m.id, parts.join(", "));
   }
   return out;

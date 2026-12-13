@@ -223,8 +223,13 @@ export interface Shift {
   costMode: "split" | "set";
   /** Set amount for a whole shift, per regular. Someone here one day of a 48 pays half. */
   setPrice: Cents;
-  /** Set amount for a whole shift for overtime and trades; the extra goes to the kitty. */
+  /** Set amount for overtime and trades; the extra goes to the kitty. For coverMeals meals, or the whole shift. */
   coverPrice: Cents;
+  /**
+   * The overtime and trade amount is for this many meals ("$20 for two meals", James 2026-12-13),
+   * so each meal they're here for is coverPrice / coverMeals. Unset: coverPrice is for the whole shift.
+   */
+  coverMeals?: number;
   /** Someone here only part of the shift: pay by days worked, or the full amount. Each station differs. */
   partShift: "by-day" | "full";
   /** Set-amount charges from roll call. */
@@ -265,6 +270,8 @@ export interface AppData {
   version: 2;
   /** Which demo this save started from. An older demo is swapped for the new one on load. */
   demo?: number;
+  /** Which sample station: split the receipts, or a set amount a shift. */
+  demoKind?: "split" | "set";
   /** The person using this device. */
   meId: MemberId;
   activeShiftId: string;

@@ -224,6 +224,13 @@ export function Crew() {
             ) : (
               <button className="btn ghost" onClick={() => setConfirmReset(true)}>Reset to sample data</button>
             )}
+            {/* Two sample stations to compare (James, 2026-12-13). Switching erases this phone's data. */}
+            <div className="small" style={{ fontWeight: 600, marginTop: 4 }}>Sample station</div>
+            <div className="seg">
+              <button type="button" aria-pressed={(data.demoKind ?? "split") === "split"} onClick={() => resetDemo("split")}>Split the receipts</button>
+              <button type="button" aria-pressed={data.demoKind === "set"} onClick={() => resetDemo("set")}>$50 a shift</button>
+            </div>
+            <div className="small">Switching puts that sample station back and erases changes on this phone.</div>
           </div>
         </More>
       </div>

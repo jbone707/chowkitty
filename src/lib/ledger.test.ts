@@ -323,8 +323,11 @@ describe("set amount for the shift", () => {
       costMode: "set", charges: [charge("g", 1500, "a")],
     });
     expect(guestDues(s)).toEqual([{ mealId: "c_g", date: "2026-12-01", from: "g", to: "a", amount: 1500 }]);
-    expect(netBalances(s).get("a")).toBe(-1500);
-    expect(netBalances(s).get("kitty")).toBe(1500);
+    // Until the cover pays, the shopper has nothing to pass on.
+    expect(netBalances(s).get("a")).toBe(0);
+    const paid = { ...s, settlements: [{ id: "p", date: "2026-12-01", from: "g", to: "a", amount: 1500, mealId: "c_g" }] };
+    expect(netBalances(paid).get("a")).toBe(-1500);
+    expect(netBalances(paid).get("kitty")).toBe(1500);
   });
   it("someone here one day of a 48 pays half", () => {
     expect(perDay(5000, 2)).toBe(2500);
@@ -568,5 +571,30 @@ describe("the month-long demo", () => {
   it("adds up: what regulars owe, minus what they're owed, is what the kitty is out", () => {
     const tot = [...totalOwed(d).values()].reduce((a, b) => a + b, 0);
     expect(tot).toBe(netBalances(d).get("kitty") ?? 0);
+  });
+});
+
+describe("set amount a shift (James: $50 a shift, overtime $20 for two meals)", () => {
+  const d = demoData("2026-12-13", "set").shifts[0];
+  it("has 11 regulars at $50 a shift, $25 a day", () => {
+    expect(d.members).toHaveLength(11);
+    const day = d.charges.filter((c) => c.tourId === "seed_tour_m1" && c.day === 0 && d.members.some((m) => m.id === c.memberId));
+    expect(new Set(day.map((c) => c.amount))).toEqual(new Set([2500]));
+  });
+  it("overtime pays $10 a meal: $20 on a two-meal day, $30 on a three-meal day", () => {
+    const cov = d.charges.filter((c) => c.tourId === "seed_tour_m5" && !d.members.some((m) => m.id === c.memberId));
+    expect(cov.filter((c) => c.day === 0).every((c) => c.amount === 2000)).toBe(true);
+    expect(cov.filter((c) => c.day === 1).every((c) => c.amount === 3000)).toBe(true);
+  });
+  it("a cover sitting out a meal pays for one less", () => {
+    const base = shift([], { costMode: "set", coverPrice: 2000, coverMeals: 2, plan: [["lunch", "dinner"]] , guests: [{ id: "g", name: "G", role: "" }] });
+    const t = startTour(base, "2026-12-13", "t");
+    t.days[0] = { here: ["a", "b", "c"], covers: [{ id: "g", forId: "a" }] };
+    t.meals[0] = { ...t.meals[0], notEating: ["g"] };
+    const c = chargesForDay({ ...base, tour: t }, t, 0, () => "x").find((x) => x.memberId === "g");
+    expect(c?.amount).toBe(1000);
+  });
+  it("adds up like the split demo: what everyone owes is what the kitty is owed", () => {
+    expect([...totalOwed(d).values()].reduce((a, b) => a + b, 0)).toBe(netBalances(d).get("kitty") ?? 0);
   });
 });

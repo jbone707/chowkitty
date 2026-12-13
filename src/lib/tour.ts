@@ -77,6 +77,11 @@ export function chargesForDay(shift: Shift, tour: Tour, day: number, newId: () =
   const amount = (price: Cents, id: MemberId) =>
     shift.partShift === "by-day" ? Math.round(price / days) : earlier.has(id) ? 0 : price;
   const people: [MemberId, boolean][] = [...d.here.map((id): [MemberId, boolean] => [id, true]), ...d.covers.map((c): [MemberId, boolean] => [c.id, false])];
+  // Overtime and trades priced per meal: the meals they're here for that day.
+  const perMeal = shift.coverMeals ? shift.coverPrice / shift.coverMeals : 0;
+  const coverAmount = (id: MemberId) => perMeal
+    ? Math.round(perMeal * tour.meals.filter((m) => m.day === day && m.status !== "skipped" && !(m.notEating ?? []).includes(id)).length)
+    : amount(shift.coverPrice, id);
   return people.map(([id, crew]) => {
     const prev = old.find((c) => c.memberId === id);
     if (prev?.manual) return prev;
@@ -86,7 +91,7 @@ export function chargesForDay(shift: Shift, tour: Tour, day: number, newId: () =
       day,
       date: dayDate(tour, day),
       memberId: id,
-      amount: amount(crew ? shift.setPrice : shift.coverPrice, id),
+      amount: crew ? amount(shift.setPrice, id) : coverAmount(id),
       to: crew ? "kitty" : prev?.to ?? null,
     };
   }).filter((c) => c.amount > 0 || c.manual);

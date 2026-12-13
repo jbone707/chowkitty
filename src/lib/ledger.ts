@@ -136,7 +136,7 @@ export function netBalances(shift: Shift): Map<MemberId, Cents> {
     if (!c.to) continue;
     // A regular owes the kitty. A cover pays the shopper, who then owes the kitty that much.
     if (isCrew(c.memberId)) add(c.memberId, -c.amount);
-    else if (c.to !== "kitty") add(c.to, -c.amount);
+    else if (c.to !== "kitty" && shift.settlements.some((s) => s.mealId === c.id && s.from === c.memberId)) add(c.to, -c.amount);
     else continue;
     add("kitty", c.amount);
   }

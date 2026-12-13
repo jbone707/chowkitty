@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MEAL_KINDS, centsToInput, mealKindLabel, parseMoney } from "../lib/format";
+import { MEAL_KINDS, centsToInput, formatMoney, mealKindLabel, parseMoney } from "../lib/format";
 import { href, usePageTitle } from "../lib/route";
 import { useStore } from "../lib/store";
 import type { MealKind, Shift } from "../lib/types";
@@ -28,14 +28,17 @@ export function Settings() {
   const [duesErr, setDuesErr] = useState("");
   const [priceText, setPriceText] = useState(centsToInput(shift.setPrice));
   const [coverText, setCoverText] = useState(centsToInput(shift.coverPrice));
+  const [mealsText, setMealsText] = useState(shift.coverMeals ? String(shift.coverMeals) : "");
   const [priceErr, setPriceErr] = useState("");
   function savePrice() {
     const v = parseMoney(priceText);
     const c = parseMoney(coverText);
     if (v === null || v <= 0) return setPriceErr("Enter the crew amount for a shift, like 25.00.");
-    if (c === null || c <= 0) return setPriceErr("Enter the overtime and trade amount for a shift, like 30.00.");
+    if (c === null || c <= 0) return setPriceErr("Enter the overtime and trade amount, like 20.00.");
+    const n = mealsText.trim() ? Number(mealsText) : 0;
+    if (!Number.isInteger(n) || n < 0 || n > 6) return setPriceErr("Enter how many meals that covers, like 2, or leave it empty for the whole shift.");
     setPriceErr("");
-    set({ setPrice: v, coverPrice: c });
+    set({ setPrice: v, coverPrice: c, coverMeals: n || undefined });
   }
 
   if (!isTreasurer) {
@@ -115,13 +118,18 @@ export function Settings() {
               <div className="stack" style={{ gap: 10, marginTop: 8 }}>
                 <div className="grid2">
                   <div className="field">
-                    <label htmlFor="set-price">Crew, per shift</label>
+                    <label htmlFor="set-price">Crew, per shift (both days)</label>
                     <input id="set-price" className="input num" inputMode="decimal" value={priceText} onChange={(e) => setPriceText(e.target.value)} />
                   </div>
                   <div className="field">
                     <label htmlFor="cover-price">Overtime and trades</label>
                     <input id="cover-price" className="input num" inputMode="decimal" value={coverText} onChange={(e) => setCoverText(e.target.value)} />
                   </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="cover-meals">How many meals that covers <span className="hint">empty for the whole shift</span></label>
+                  <input id="cover-meals" className="input num" style={{ width: 96 }} inputMode="numeric" placeholder="2" value={mealsText} onChange={(e) => setMealsText(e.target.value)} />
+                  {Number(mealsText) > 0 && parseMoney(coverText) ? <div className="small">That's {formatMoney(Math.round(parseMoney(coverText)! / Number(mealsText)))} a meal for each meal they're here for.</div> : null}
                 </div>
                 {priceErr && <div className="error" role="alert">{priceErr}</div>}
                 <button type="button" className="btn" onClick={savePrice}>Save amounts</button>

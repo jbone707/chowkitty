@@ -1,11 +1,11 @@
 import { monthOf } from "./format";
-import { addReceiptTo, startTour } from "./tour";
+import { addReceiptTo, chargesForDay, shiftCook, startTour } from "./tour";
 import { draftMeal, shiftOwed, totalOwed } from "./balance";
 import { crewCheck, mainShopper, mealShares } from "./ledger";
 import type { AppData, CalendarDate, Contribution, Cents, Meal, Member, MemberId, Settlement, Shift, Tour } from "./types";
 
 /** Bump when the demo changes enough that old preview saves should be replaced (3: a month of shifts). */
-export const DEMO_VERSION = 4;
+export const DEMO_VERSION = 5;
 
 // Fictional demo crew. Every name here is made up.
 
@@ -51,9 +51,20 @@ function pick<T>(r: () => number, list: T[]): T {
   return list[Math.floor(r() * list.length)];
 }
 
-export function demoData(today: CalendarDate): AppData {
+/** Two sample stations: one splits the real receipts, one pays a set amount a shift. */
+export type DemoKind = "split" | "set";
+
+/** The set-amount station has 11 regulars (James, 2026-12-13). */
+const EXTRA_CREW: Member[] = [
+  { id: "erin", name: "Erin S.", role: "Engineer" },
+  { id: "tom", name: "Tom H.", role: "Firefighter" },
+];
+
+export function demoData(today: CalendarDate, kind: DemoKind = "split"): AppData {
   const r = rng(7);
-  const ids = CREW.map((m) => m.id);
+  const setMode = kind === "set";
+  const crew = setMode ? [...CREW, ...EXTRA_CREW] : CREW;
+  const ids = crew.map((m) => m.id);
   const meals: Meal[] = [];
   const contributions: Contribution[] = [];
   const year = today.slice(0, 4);
@@ -117,17 +128,19 @@ export function demoData(today: CalendarDate): AppData {
   contributions.push({ id: "seed_raffle", date: `${year}-01-02`, memberId: "james", amount: 1000000, kind: "chip-in", month: null });
 
   const cShift: Shift = {
-    id: "station7-c",
-    station: "Station 7",
-    name: "C Shift",
+    id: setMode ? "station12-b" : "station7-c",
+    station: setMode ? "Station 12" : "Station 7",
+    name: setMode ? "B Shift" : "C Shift",
     treasurerId: "james",
     coTreasurers: [],
     funding: "dues",
     monthlyDues: 2000,
     settleMode: "tab",
-    costMode: "split",
-    setPrice: 2500,
-    coverPrice: 3000,
+    costMode: setMode ? "set" : "split",
+    // Set amount (James, 2026-12-13): $50 a shift for both days; overtime and trades $20 for two meals.
+    setPrice: 5000,
+    coverPrice: 2000,
+    coverMeals: 2,
     partShift: "by-day",
     charges: [],
     tabEvery: "shift",
@@ -137,7 +150,7 @@ export function demoData(today: CalendarDate): AppData {
     crewSeesKitty: false,
     roundUp: false,
     openingBalance: 61240,
-    members: CREW,
+    members: crew,
     rotation: rot,
     meals: [],
     guests: [],
@@ -156,8 +169,24 @@ export function demoData(today: CalendarDate): AppData {
 
   // The demo starts on day 1 of a 48, before roll call.
   cShift.tour = startTour(cShift, today, "seed_tour");
+  // The set-amount station has taken roll call, so This Shift shows who has paid their $50 and $20.
+  if (setMode) {
+    const t = cShift.tour;
+    t.days = [
+      { here: ids.filter((x) => x !== "marcus"), covers: [{ id: "cov_kyle", forId: "marcus" }] },
+      { here: ids.filter((x) => x !== "marcus" && x !== "luis"), covers: [{ id: "cov_kyle", forId: "marcus" }, { id: "cov_ana", forId: "luis" }] },
+    ];
+    const cook = shiftCook(cShift, t) ?? cShift.treasurerId;
+    t.days.forEach((_, d) => {
+      let n = 0;
+      cShift.charges.push(...chargesForDay(cShift, t, d, () => `seed_tour_charge_${d}_${n++}`).map((c) => (c.to === null ? { ...c, to: cook } : c)));
+    });
+    for (const who of ["mike", "sofia", "erin", "james"]) cShift.settlements.push({ id: `seed_now_${who}`, date: today, from: who, to: "kitty", amount: 5000, tourId: t.id });
+    const kyle = cShift.charges.find((c) => c.tourId === t.id && c.day === 0 && c.memberId === "cov_kyle");
+    if (kyle) cShift.settlements.push({ id: "seed_now_kyle", date: today, from: "cov_kyle", to: cook, amount: kyle.amount, mealId: kyle.id });
+  }
 
-  return { version: 2, demo: DEMO_VERSION, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
+  return { version: 2, demo: DEMO_VERSION, demoKind: kind, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +211,7 @@ const COVERS: Member[] = [
 const PAYS: Record<MemberId, "every" | "lump" | "part" | "never"> = {
   james: "every", mike: "every", sofia: "every", luis: "every",
   dave: "lump", marcus: "lump", tina: "part", ray: "never", chris: "never",
+  erin: "every", tom: "lump",
 };
 
 /** Shifts (counting back from today) where one cover never paid: [shift, day]. */
@@ -228,11 +258,28 @@ export function playMonth(shift: Shift, today: CalendarDate, r: () => number): v
     shift.tour = t;
     const skip = SKIPPED.find(([kk]) => kk === k);
     const skipper = skip ? t.days[skip[1]].covers[0]?.id : undefined;
+    // Set amount: roll call makes each day's amounts. Covers pay the cook, who turns the cash in to the kitty.
+    if (shift.costMode === "set") {
+      t.days.forEach((_, d) => {
+        let n = 0;
+        const fresh = chargesForDay(shift, t, d, () => `${id}_charge_${d}_${n++}`).map((c) => (isCrew(c.memberId) ? c : { ...c, to: cook }));
+        shift.charges.push(...fresh);
+        for (const c of fresh) {
+          if (isCrew(c.memberId)) continue;
+          const date = addDays(start, d);
+          if (c.memberId === skipper) continue;
+          pay({ date, from: c.memberId, to: cook, amount: c.amount, mealId: c.id });
+          pay({ date: addDays(start, 1), from: cook, to: "kitty", amount: c.amount, tourId: id });
+        }
+      });
+    }
 
     // Day 1 and day 2 shopping, by the cook, for each day's meals. Sometimes a forgotten item.
     for (let d = 0; d < 2; d++) {
       const dayMeals = t.meals.filter((m) => m.day === d && m.status === "open").map((m) => m.id);
-      const total = d === 0 ? cents(r, 96, 148) : cents(r, 128, 196);
+      // A set-amount shift shops to its budget ($50 x the crew), sometimes over, sometimes under.
+      const scale = shift.costMode === "set" ? 1.75 : 1;
+      const total = Math.round((d === 0 ? cents(r, 96, 148) : cents(r, 128, 196)) * scale);
       Object.assign(shift, addReceiptTo(shift, dayMeals, { id: `${id}_rcpt${d}`, by: cook, amount: total, receipt: null }));
       if (r() < 0.45) {
         const by = pick(r, shift.tour!.days[d].here!.filter((x) => x !== cook));

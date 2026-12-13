@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { DEMO_VERSION, demoData } from "./seed";
+import { DEMO_VERSION, demoData, type DemoKind } from "./seed";
 import { todayLocal } from "./format";
 import { canRunBooks, isMainTreasurer } from "./roles";
 import { resplitReceipts, settleRotation } from "./tour";
@@ -48,7 +48,7 @@ export function repair(data: AppData): AppData {
   });
   const activeShiftId = shifts.some((s) => s.id === data.activeShiftId) ? data.activeShiftId : shifts[0].id;
   const meId = shifts[0].members.some((m) => m.id === data.meId) ? data.meId : shifts[0].treasurerId;
-  return { version: 2, demo: data.demo, meId, activeShiftId, shifts };
+  return { version: 2, demo: data.demo, demoKind: data.demoKind, meId, activeShiftId, shifts };
 }
 
 function load(): AppData {
@@ -88,7 +88,8 @@ interface Store {
   seesKitty: boolean;
   updateShift: (change: (s: Shift) => Shift) => void;
   setData: (change: (d: AppData) => AppData) => void;
-  resetDemo: () => void;
+  /** Put a sample station back: the one in use, or the other kind. */
+  resetDemo: (kind?: DemoKind) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -111,7 +112,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setDataState((d) => ({ ...d, shifts: d.shifts.map((s) => (s.id === d.activeShiftId ? settleRotation(resplitReceipts(change(s))) : s)) })),
     [],
   );
-  const resetDemo = useCallback(() => setDataState(demoData(todayLocal())), []);
+  const resetDemo = useCallback((kind?: DemoKind) => setDataState((d) => demoData(todayLocal(), kind ?? d.demoKind ?? "split")), []);
 
   const shift = data.shifts.find((s) => s.id === data.activeShiftId) ?? data.shifts[0];
   const isTreasurer = canRunBooks(shift, data.meId, today);
