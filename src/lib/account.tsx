@@ -97,6 +97,14 @@ export function AccountRoot({ children }: { children: ReactNode }) {
 
   const userId = session?.user.id ?? null;
 
+  // The sign-in link leaves the session (or why it failed) after the # in the address. Take it
+  // out once read, so it never sits in the address bar or history.
+  useEffect(() => {
+    if (/(^|[#&])(access_token|error)=/.test(location.hash) && session !== undefined) {
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
+  }, [session]);
+
   // Signed in: take any invite, then find this person's shifts and open one.
   const loadShifts = useCallback(async () => {
     setProblem("");

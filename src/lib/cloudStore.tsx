@@ -29,6 +29,13 @@ export function useCloud(): CloudShift | null {
   return useContext(CloudCtx);
 }
 
+/** The same text for the same data whatever the key order (the database sorts keys its own way). */
+function canonical(v: unknown): string {
+  return JSON.stringify(v, (_k, x) =>
+    x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x,
+  );
+}
+
 const repairBase = blankShift("Station", "Shift", "Treasurer", "treasurer");
 
 export function CloudStoreProvider({ shiftId, userId, first, meId, children, onGone }: {
@@ -92,7 +99,7 @@ export function CloudStoreProvider({ shiftId, userId, first, meId, children, onG
   // against the same shape.
   const today = todayLocal();
   useEffect(() => {
-    if (canRunBooks(books.view(), meId, today) && JSON.stringify(books.view()) !== JSON.stringify(first.doc)) {
+    if (canRunBooks(books.view(), meId, today) && canonical(books.view()) !== canonical(first.doc)) {
       void books.update((s) => ({ ...s }));
     }
     // Once per shift opened.

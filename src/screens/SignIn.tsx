@@ -47,7 +47,10 @@ export function SignIn({ join }: { join: string | null }) {
   const { trySample } = useAccount();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [err, setErr] = useState("");
+  // A sign-in link that ran out or was already used comes back with the reason after the #.
+  const [err, setErr] = useState(() =>
+    /(^|[#&])error=/.test(location.hash) ? "That sign-in link didn't work. It may have run out or been used already. Ask for a new one below." : "",
+  );
   const [busy, setBusy] = useState(false);
   const [invite, setInvite] = useState<api.InviteInfo | null>(null);
   const [left, setLeft] = useState(0);
