@@ -1,0 +1,67 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { demoData } from "./seed";
+import { todayLocal } from "./format";
+import type { AppData, Shift } from "./types";
+
+// v1 keeps the books on this device only. Shared crew accounts are the next step.
+
+const KEY = "chowkitty:v1";
+
+function load(): AppData {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const data = JSON.parse(raw) as AppData;
+      if (data.version === 1 && data.shifts.length) return data;
+    }
+  } catch {
+    // Unreadable data falls through to the demo.
+  }
+  return demoData(todayLocal());
+}
+
+interface Store {
+  data: AppData;
+  shift: Shift;
+  today: string;
+  updateShift: (change: (s: Shift) => Shift) => void;
+  setData: (change: (d: AppData) => AppData) => void;
+  resetDemo: () => void;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [data, setDataState] = useState<AppData>(load);
+  const today = todayLocal();
+
+  useEffect(() => {
+    localStorage.setItem(KEY, JSON.stringify(data));
+  }, [data]);
+
+  const setData = useCallback((change: (d: AppData) => AppData) => setDataState((d) => change(d)), []);
+  const updateShift = useCallback(
+    (change: (s: Shift) => Shift) =>
+      setDataState((d) => ({ ...d, shifts: d.shifts.map((s) => (s.id === d.activeShiftId ? change(s) : s)) })),
+    [],
+  );
+  const resetDemo = useCallback(() => setDataState(demoData(todayLocal())), []);
+
+  const shift = data.shifts.find((s) => s.id === data.activeShiftId) ?? data.shifts[0];
+  const value = useMemo(
+    () => ({ data, shift, today, updateShift, setData, resetDemo }),
+    [data, shift, today, updateShift, setData, resetDemo],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useStore(): Store {
+  const s = useContext(Ctx);
+  if (!s) throw new Error("useStore outside StoreProvider");
+  return s;
+}
+
+export function memberName(shift: Shift, id: string): string {
+  if (id === "kitty") return "the kitty";
+  return shift.members.find((m) => m.id === id)?.name ?? "Former member";
+}

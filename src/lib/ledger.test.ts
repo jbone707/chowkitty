@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import { kittySummary, netBalances, splitShares, suggestTransfers } from "./ledger";
+import { afterCooked, skipNext, syncRotation } from "./rotation";
+import { formatMoney, parseMoney } from "./format";
+import { yearWrapUp } from "./wrapup";
+import type { Meal, Shift } from "./types";
+
+function shift(meals: Meal[], extra: Partial<Shift> = {}): Shift {
+  return {
+    id: "s", station: "Station 1", name: "A Shift", treasurerId: "a",
+    funding: "dues", monthlyDues: 2000, reimburse: "eaters", openingBalance: 10000,
+    members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), role: "" })),
+    rotation: ["a", "b", "c"], meals, settlements: [], contributions: [], expenses: [],
+    ...extra,
+  };
+}
+
+function meal(p: Partial<Meal>): Meal {
+  return {
+    id: "m" + Math.random(), date: "2026-12-01", title: "Chili", total: 3000, payer: "a",
+    cook: "a", eaters: ["a", "b", "c"], kittyReimbursed: false, receipt: null, ...p,
+  };
+}
+
+describe("splitShares", () => {
+  it("adds up to the total, extra pennies to the first eaters", () => {
+    const s = splitShares(1000, ["a", "b", "c"]);
+    expect([...s.values()]).toEqual([334, 333, 333]);
+    expect([...s.values()].reduce((x, y) => x + y)).toBe(1000);
+  });
+  it("handles nobody eating", () => {
+    expect(splitShares(1000, []).size).toBe(0);
+  });
+});
+
+describe("netBalances and transfers", () => {
+  it("the shopper is owed by the other eaters", () => {
+    const net = netBalances(shift([meal({ total: 3000, payer: "a" })]));
+    expect(net.get("a")).toBe(2000);
+    expect(net.get("b")).toBe(-1000);
+    expect(net.get("c")).toBe(-1000);
+    expect(suggestTransfers(net)).toEqual([
+      { from: "b", to: "a", amount: 1000 },
+      { from: "c", to: "a", amount: 1000 },
+    ]);
+  });
+  it("kitty meals create no debts", () => {
+    const net = netBalances(shift([meal({ payer: "kitty" }), meal({ payer: "b", kittyReimbursed: true })]));
+    expect([...net.values()].every((v) => v === 0)).toBe(true);
+  });
+  it("marking a transfer paid squares it", () => {
+    const s = shift([meal({ total: 3000, payer: "a" })]);
+    s.settlements.push({ id: "x", date: "2026-12-02", from: "b", to: "a", amount: 1000 });
+    const net = netBalances(s);
+    expect(net.get("b")).toBe(0);
+    expect(suggestTransfers(net)).toEqual([{ from: "c", to: "a", amount: 1000 }]);
+  });
+  it("nets always sum to zero", () => {
+    const s = shift([
+      meal({ total: 1001, payer: "a" }),
+      meal({ total: 2999, payer: "b", eaters: ["b", "c"] }),
+      meal({ total: 777, payer: "c", eaters: ["a"] }),
+    ]);
+    const total = [...netBalances(s).values()].reduce((x, y) => x + y, 0);
+    expect(total).toBe(0);
+  });
+});
+
+describe("kittySummary", () => {
+  it("counts money in and out", () => {
+    const s = shift([meal({ payer: "kitty", total: 4000 }), meal({ payer: "b", kittyReimbursed: true, total: 1500 })], {
+      contributions: [{ id: "c1", date: "2026-12-01", memberId: "a", amount: 2000, kind: "dues", month: "2026-12" }],
+      expenses: [{ id: "e1", date: "2026-12-01", title: "Coffee", amount: 500 }],
+    });
+    expect(kittySummary(s)).toEqual({ balance: 10000 + 2000 - 5500 - 500, moneyIn: 2000, mealsOut: 5500, expensesOut: 500 });
+  });
+});
+
+describe("rotation", () => {
+  it("skip sends the next cook to the bottom", () => {
+    expect(skipNext(["a", "b", "c"])).toEqual(["b", "c", "a"]);
+  });
+  it("whoever cooked goes to the bottom", () => {
+    expect(afterCooked(["a", "b", "c"], "b")).toEqual(["a", "c", "b"]);
+  });
+  it("new members join at the bottom, gone members drop out", () => {
+    expect(syncRotation(["a", "b", "c"], ["a", "c", "d"])).toEqual(["a", "c", "d"]);
+  });
+});
+
+describe("money format", () => {
+  it("formats and parses", () => {
+    expect(formatMoney(123456)).toBe("$1,234.56");
+    expect(formatMoney(-5)).toBe("$0.05");
+    expect(parseMoney("$12.5")).toBe(1250);
+    expect(parseMoney("12")).toBe(1200);
+    expect(parseMoney("1.234")).toBeNull();
+    expect(parseMoney("abc")).toBeNull();
+  });
+});
+
+describe("yearWrapUp", () => {
+  it("ranks cooks and shoppers for the year only", () => {
+    const w = yearWrapUp(
+      shift([
+        meal({ cook: "b", payer: "b", total: 5000, title: "Tacos" }),
+        meal({ cook: "b", payer: "a", total: 2000, title: "tacos " }),
+        meal({ cook: "a", payer: "kitty", total: 9000, title: "Ribs" }),
+        meal({ date: "2025-12-31", cook: "c", payer: "c", total: 99999 }),
+      ]),
+      2026,
+    );
+    expect(w.meals).toBe(3);
+    expect(w.spent).toBe(16000);
+    expect(w.topCooks).toEqual([{ memberId: "b", value: 2 }, { memberId: "a", value: 1 }]);
+    expect(w.topSpenders[0]).toEqual({ memberId: "b", value: 5000 });
+    expect(w.mostCooked).toEqual({ title: "Tacos", times: 2 });
+    expect(w.biggestReceipt?.total).toBe(9000);
+  });
+});
