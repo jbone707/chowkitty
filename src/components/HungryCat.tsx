@@ -15,6 +15,15 @@ const PINK = "#F4A3A0";
 const GOLD = "#F2B630";
 const BILL = "#7DB36A";
 const FOOD_SIZE = 1.45;
+const HAT = "#F7C51E";
+const HAT_SHADE = "#D49B0B";
+const BOARD = "#E8C48A";
+const GRAIN = "#C79A5C";
+const PAINT = "#C7341F";
+// The "Under Construction" sign hangs from one nail here and swings a little around it.
+const NAIL_X = 226;
+const NAIL_Y = -6;
+const SIGN_TILT = 13;
 
 type Mode = "walk" | "eat" | "heave" | "puke" | "proud";
 type Food = "drumstick" | "pizza" | "donut" | "burger" | "taco";
@@ -56,8 +65,9 @@ export function HungryCat() {
   }, [still]);
 
   return (
-    <svg ref={svg} className="hungry-cat" viewBox={`0 0 ${W} 150`} aria-hidden="true" focusable="false">
+    <svg ref={svg} className="hungry-cat" viewBox={`0 -18 ${W} 168`} aria-hidden="true" focusable="false">
       <ellipse cx={W / 2} cy={GROUND + 4} rx={W / 2 - 8} ry="5" fill="#EADBD2" />
+      <Sign />
       <g data-part="pile" />
       <g data-part="food" transform={`translate(-100 ${GROUND})`}>
         {FOODS.map((f) => <g key={f} data-food={f} style={{ display: "none" }}><FoodArt kind={f} /></g>)}
@@ -82,6 +92,7 @@ export function HungryCat() {
               <path d="M-13 -9 L-11 -28 L1 -15 Z M3 -15 L15 -27 L16 -6 Z" fill={FUR} stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
               <path d="M-10 -13 L-9 -22 L-3 -15 Z M6 -15 L13 -21 L13 -11 Z" fill={PINK} />
               <circle cx="0" cy="0" r="17" fill={FUR} stroke={INK} strokeWidth="3" />
+              <HardHat />
               <path data-part="eye" d="M2 -3 q4 -4.5 8 0" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
               <path data-part="eye-shut" d="M1 -4 l8 3 M1 -1 l8 -3" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" style={{ display: "none" }} />
               <ellipse cx="7" cy="5" rx="3.6" ry="2.2" fill={PINK} />
@@ -99,6 +110,79 @@ export function HungryCat() {
       </g>
       {still && <StillPile />}
     </svg>
+  );
+}
+
+// A yellow hard hat, drawn inside the head so it bobs, tilts and flips with the cat.
+function HardHat() {
+  return (
+    <g transform="translate(1 -1) rotate(-8)">
+      <path d="M-16 -10 C-17 -27 -6 -33 2 -33 C11 -33 19 -26 18 -10 Z" fill={HAT} stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M-2 -32.5 C-6 -25 -6 -17 -5 -10.5 L3 -10.5 C2 -17 2 -25 4 -32.8 Z" fill={HAT_SHADE} />
+      <path d="M-16 -10 C-17 -27 -6 -33 2 -33 C11 -33 19 -26 18 -10 Z" fill="none" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M-11 -24 q3 -5 8 -6.5" fill="none" stroke="#FFF3B8" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M-20 -9.5 Q0 -13.5 28 -9 Q30.5 -6.5 27 -5.5 Q2 -8.5 -19 -5.5 Q-22 -7 -20 -9.5 Z" fill={HAT} stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+    </g>
+  );
+}
+
+// Brush-stroke letters for the painted sign, each in a box 14 tall.
+// drip: where along the letter's bottom the paint can run.
+const LETTERS: Record<string, { d: string; w: number; drip: number }> = {
+  U: { d: "M1 0 V9 Q1 14 5 14 Q9 14 9 9 V0", w: 10, drip: 5 },
+  N: { d: "M1 14 V0 L9 14 V0", w: 10, drip: 9 },
+  D: { d: "M1 0 V14 H4 Q10 14 10 7 Q10 0 4 0 Z", w: 11, drip: 3 },
+  E: { d: "M8.5 0 H1 V14 H8.5 M1 7 H6.5", w: 9.5, drip: 1 },
+  R: { d: "M1 14 V0 H5 Q9 0 9 4 Q9 8 5 8 H1 M5 8 L9 14", w: 10, drip: 1 },
+  C: { d: "M9.5 2.2 Q7.8 0 5.3 0 Q1 0 1 7 Q1 14 5.3 14 Q7.8 14 9.5 11.8", w: 10.5, drip: 5 },
+  O: { d: "M5.5 0 Q1 0 1 7 Q1 14 5.5 14 Q10 14 10 7 Q10 0 5.5 0 Z", w: 11, drip: 5.5 },
+  S: { d: "M8.5 2 Q7 0 4.8 0 Q1.2 0 1.2 3.6 Q1.2 6.4 5 7 Q8.8 7.6 8.8 10.6 Q8.8 14 4.8 14 Q2.2 14 0.8 11.8", w: 10, drip: 5 },
+  T: { d: "M0.5 0 H9.5 M5 0 V14", w: 10, drip: 5 },
+  I: { d: "M1.5 0 V14", w: 3, drip: 1.5 },
+};
+// A little wobble per letter, so it reads as done by hand rather than typed.
+const WOBBLE = [-2, 2, -1, 3, -2, 1, -3, 2, -1, 2, -2, 1];
+
+function Painted({ text, x, y, size, gap, drips }: { text: string; x: number; y: number; size: number; gap: number; drips: [number, number][] }) {
+  let at = 0;
+  const parts = Array.from(text).map((ch, i) => {
+    const l = LETTERS[ch];
+    const run = drips.find(([at]) => at === i)?.[1];
+    const g = (
+      <g key={i} transform={`translate(${at} ${(i % 3) * 0.5}) rotate(${WOBBLE[i % WOBBLE.length]} ${l.w / 2} 7)`}>
+        <path d={l.d} />
+        {run && <path d={`M${l.drip} 14 v${run}`} strokeWidth={1.9} />}
+        {run && <circle cx={l.drip} cy={14 + run + 0.6} r={1.4} fill={PAINT} stroke="none" />}
+      </g>
+    );
+    at += l.w + gap;
+    return g;
+  });
+  const width = at - gap;
+  return (
+    <g transform={`translate(${x - (width * size) / 2} ${y}) scale(${size})`} fill="none" stroke={PAINT} strokeWidth={2.9} strokeLinecap="round" strokeLinejoin="round">
+      {parts}
+    </g>
+  );
+}
+
+// The plywood "Under Construction" sign on the wall: hung crooked from one nail near its top
+// left corner, so the free end hangs low. The loop sways it a touch around the nail.
+function Sign() {
+  return (
+    <g data-part="sign" transform={`translate(${NAIL_X} ${NAIL_Y}) rotate(${SIGN_TILT})`}>
+      <g transform="translate(-14 -6)">
+        <rect x="3" y="4" width="128" height="50" rx="3" fill={INK} opacity="0.1" />
+        <path d="M0 1 L127 -1 L128 49 L1 50 Z" fill={BOARD} stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+        <path d="M5 23 q30 -3 60 1 t57 -1 M8 45 q25 2 52 -1 t62 1" fill="none" stroke={GRAIN} strokeWidth="1.1" strokeLinecap="round" />
+        {/* Paint that ran before it dried drips from a few letters. */}
+        <Painted text="UNDER" x={68} y={6} size={1} gap={3.4} drips={[[1, 3.5], [3, 2]]} />
+        <Painted text="CONSTRUCTION" x={64} y={29} size={0.74} gap={2.6} drips={[[4, 4], [10, 2.5]]} />
+      </g>
+      {/* The one nail. */}
+      <circle r="3.2" fill="#8B8E91" stroke={INK} strokeWidth="1.6" />
+      <circle cx="-0.8" cy="-0.8" r="1" fill="#D6D8DA" />
+    </g>
   );
 }
 
@@ -242,6 +326,7 @@ function run(root: SVGSVGElement): () => void {
   const eye = q<SVGPathElement>('[data-part="eye"]');
   const eyeShut = q<SVGPathElement>('[data-part="eye-shut"]');
   const hurk = q<SVGGElement>('[data-part="hurk"]');
+  const sign = q<SVGGElement>('[data-part="sign"]');
   const foodG = q<SVGGElement>('[data-part="food"]');
   const pileG = q<SVGGElement>('[data-part="pile"]');
   const crumbG = q<SVGGElement>('[data-part="crumbs"]');
@@ -456,6 +541,9 @@ function run(root: SVGSVGElement): () => void {
     eye.style.display = shut ? "none" : "";
     eyeShut.style.display = shut ? "" : "none";
     hurk.setAttribute("opacity", hurkOn.toFixed(2));
+    // The sign drifts a degree or so around its nail, now and then.
+    const sway = Math.sin(t / 1700) * 1.2 + Math.sin(t / 610) * 0.4;
+    sign.setAttribute("transform", `translate(${NAIL_X} ${NAIL_Y}) rotate(${(SIGN_TILT + sway).toFixed(2)})`);
 
     // Money: flies out, bounces once, settles into a pile; the pile fades while the cat walks on.
     for (const c of coins) {
