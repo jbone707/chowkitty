@@ -37,7 +37,15 @@ export interface Meal {
   title: string;
   total: Cents;
   payer: Payer;
+  /** Who cooked. Null when nobody did, as with a vendored meal. */
   cook: MemberId | null;
+  /** Bought at a restaurant instead of cooked. Nobody's turn in the rotation. */
+  vendored?: boolean;
+  /**
+   * Shares were rounded up to the whole dollar, extra to the kitty. Fixed when
+   * saved; only set when eaters pay the shopper back.
+   */
+  roundUp?: boolean;
   eaters: MemberId[];
   /**
    * True when the kitty paid the shopper back. Fixed when the meal is saved,
@@ -52,6 +60,7 @@ export interface Settlement {
   id: string;
   date: CalendarDate;
   from: MemberId;
+  /** A crew member, or "kitty" for round-up extra paid into the kitty. */
   to: MemberId;
   amount: Cents;
 }
@@ -90,6 +99,8 @@ export interface Shift {
   crewSeesKitty: boolean;
   /** Treasurer's choice: can regular crew see the whole cook rotation, or only who is next? */
   crewSeesRotation: boolean;
+  /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */
+  roundUp: boolean;
   /** Kitty balance before anything recorded here. */
   openingBalance: Cents;
   members: Member[];

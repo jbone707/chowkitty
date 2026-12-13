@@ -232,6 +232,15 @@ export function Kitty() {
                 <button type="button" disabled={!isTreasurer} aria-pressed={shift.reimburse === "eaters"} onClick={() => set({ reimburse: "eaters" })}>Eaters pay them back</button>
               </div>
             </div>
+            {shift.reimburse === "eaters" && (
+              <div>
+                <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Round each share up to the dollar, extra to the kitty</div>
+                <div className="seg">
+                  <button type="button" aria-pressed={shift.roundUp} onClick={() => set({ roundUp: true })}>Round up</button>
+                  <button type="button" aria-pressed={!shift.roundUp} onClick={() => set({ roundUp: false })}>Exact shares</button>
+                </div>
+              </div>
+            )}
           </div>
         </More>
       </div>

@@ -18,3 +18,9 @@ export function syncRotation(rotation: MemberId[], members: MemberId[]): MemberI
   const added = members.filter((id) => !kept.includes(id));
   return [...kept, ...added];
 }
+
+/** The treasurer picks someone out of order: they move to the top, everyone else keeps their order. */
+export function makeNext(rotation: MemberId[], id: MemberId): MemberId[] {
+  if (!rotation.includes(id)) return rotation.slice();
+  return [id, ...rotation.filter((x) => x !== id)];
+}

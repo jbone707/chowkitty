@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { formatDate, initials } from "../lib/format";
+import { initials, yearOf } from "../lib/format";
 import { newId } from "../lib/ids";
-import { skipNext, syncRotation } from "../lib/rotation";
+import { makeNext, skipNext, syncRotation } from "../lib/rotation";
+import { cookCounts } from "../lib/wrapup";
 import { emptyShift } from "../lib/seed";
 import { usePageTitle } from "../lib/route";
 import { More } from "../components/More";
@@ -18,8 +19,7 @@ export function Crew() {
   const [shiftErr, setShiftErr] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const lastCooked = new Map<string, string>();
-  for (const m of shift.meals) if (m.cook && !lastCooked.has(m.cook)) lastCooked.set(m.cook, m.date);
+  const cooked = cookCounts(shift, yearOf(today));
 
   function addMember(e: FormEvent) {
     e.preventDefault();
@@ -51,8 +51,11 @@ export function Crew() {
     <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
       <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
       <div style={{ flex: 1, fontWeight: 500 }}>{memberName(shift, id)}{id === data.meId ? " (you)" : ""}</div>
-      {i === 0 ? <span className="badge">Up next</span> : lastCooked.has(id) && (
-        <div className="small">Cooked {formatDate(lastCooked.get(id)!, today)}</div>
+      <div className="small num">{cooked.get(id) ?? 0} cooked</div>
+      {i === 0 ? <span className="badge">Up next</span> : isTreasurer && (
+        <button className="link-btn" style={{ fontSize: 13 }} onClick={() => updateShift((s) => ({ ...s, rotation: makeNext(s.rotation, id) }))}>
+          Make next
+        </button>
       )}
     </div>
   );
@@ -78,7 +81,9 @@ export function Crew() {
         {seesRotation && shift.rotation.length > 3 && (
           <More label="Full cook rotation">
             <div className="list">{shift.rotation.map(rotationRow).slice(3)}</div>
-            <div className="small" style={{ marginTop: 6 }}>Logging a meal moves that cook to the bottom.</div>
+            <div className="small" style={{ marginTop: 6 }}>
+              Times cooked this year. Logging a meal moves that cook to the bottom. Vendored meals leave the rotation alone.
+            </div>
           </More>
         )}
         <More label={`Everyone on ${shift.name} (${shift.members.length})`}>

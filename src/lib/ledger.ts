@@ -17,6 +17,24 @@ export function splitShares(total: Cents, eaters: MemberId[]): Map<MemberId, Cen
   return out;
 }
 
+/** Round a share up to the next whole dollar. */
+export function roundUpToDollar(c: Cents): Cents {
+  return Math.ceil(c / 100) * 100;
+}
+
+/**
+ * What each eater owes for a meal, and any round-up extra that goes to the kitty.
+ * Without round-up, shares add up exactly to the total and extra is 0.
+ */
+export function mealShares(meal: Pick<Meal, "total" | "eaters" | "roundUp">): { shares: Map<MemberId, Cents>; extra: Cents } {
+  const exact = splitShares(meal.total, meal.eaters);
+  if (!meal.roundUp) return { shares: exact, extra: 0 };
+  const shares = new Map<MemberId, Cents>();
+  for (const [id, v] of exact) shares.set(id, roundUpToDollar(v));
+  const extra = [...shares.values()].reduce((a, b) => a + b, 0) - meal.total;
+  return { shares, extra };
+}
+
 /** What one plate cost, rounded to the cent, for display. */
 export function sharePerPlate(meal: Pick<Meal, "total" | "eaters">): Cents {
   return meal.eaters.length ? Math.round(meal.total / meal.eaters.length) : 0;
@@ -30,6 +48,7 @@ export function paidFromKitty(meal: Meal): boolean {
 /**
  * Each member's net position between crew members. Positive means the crew
  * owes them; negative means they owe. Kitty meals do not create debts.
+ * Round-up extra is owed to "kitty", which appears as a key only when non-zero.
  */
 export function netBalances(shift: Shift): Map<MemberId, Cents> {
   const net = new Map<MemberId, Cents>();
@@ -38,13 +57,16 @@ export function netBalances(shift: Shift): Map<MemberId, Cents> {
 
   for (const meal of shift.meals) {
     if (paidFromKitty(meal) || meal.payer === "kitty") continue;
+    const { shares, extra } = mealShares(meal);
     add(meal.payer, meal.total);
-    for (const [id, share] of splitShares(meal.total, meal.eaters)) add(id, -share);
+    for (const [id, share] of shares) add(id, -share);
+    if (extra) add("kitty", extra);
   }
   for (const s of shift.settlements) {
     add(s.from, s.amount);
     add(s.to, -s.amount);
   }
+  if (net.get("kitty") === 0) net.delete("kitty");
   return net;
 }
 
@@ -87,7 +109,8 @@ export interface KittySummary {
 }
 
 export function kittySummary(shift: Shift): KittySummary {
-  const moneyIn = shift.contributions.reduce((a, c) => a + c.amount, 0);
+  const roundUps = shift.settlements.filter((s) => s.to === "kitty").reduce((a, s) => a + s.amount, 0);
+  const moneyIn = shift.contributions.reduce((a, c) => a + c.amount, 0) + roundUps;
   const mealsOut = shift.meals.filter(paidFromKitty).reduce((a, m) => a + m.total, 0);
   const expensesOut = shift.expenses.reduce((a, e) => a + e.amount, 0);
   return {

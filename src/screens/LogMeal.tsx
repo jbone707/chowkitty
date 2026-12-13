@@ -5,6 +5,7 @@ import { More } from "../components/More";
 import { newId } from "../lib/ids";
 import { receiptIsSample, scanReceipt } from "../lib/receipt";
 import { afterCooked } from "../lib/rotation";
+import { mealShares, roundUpToDollar } from "../lib/ledger";
 import { go, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, MemberId, Payer, Receipt } from "../lib/types";
@@ -20,6 +21,7 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
   const [title, setTitle] = useState("");
   const [totalText, setTotalText] = useState("");
   const [cook, setCook] = useState<MemberId | null>(shift.rotation[0] ?? null);
+  const [vendored, setVendored] = useState(false);
   const [payer, setPayer] = useState<Payer>(defaultPayer);
   const [eaters, setEaters] = useState<MemberId[]>(everyone);
   const [scan, setScan] = useState<Scan>({ state: "none" });
@@ -31,7 +33,10 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
   const totalOk = total !== null && total > 0;
   const canSave = totalOk && eaters.length > 0;
   const reimbursed = payer !== "kitty" && shift.reimburse === "kitty";
-  const share = canSave ? Math.round(total / eaters.length) : 0;
+  // Round-up only applies when eaters pay the shopper back.
+  const roundUp = shift.roundUp && payer !== "kitty" && !reimbursed;
+  const share = canSave ? (roundUp ? roundUpToDollar(Math.round(total / eaters.length)) : Math.round(total / eaters.length)) : 0;
+  const extra = canSave && roundUp ? mealShares({ total, eaters, roundUp }).extra : 0;
 
   async function onPhoto(file: File | undefined) {
     if (!file) return;
@@ -52,21 +57,24 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
     const meal: Meal = {
       id: newId("meal"),
       date: today,
-      title: title.trim() || "Shift meal",
+      title: title.trim() || (vendored ? "Restaurant meal" : "Shift meal"),
       total,
       payer,
-      cook,
+      cook: vendored ? null : cook,
+      vendored,
       eaters,
       kittyReimbursed: reimbursed,
+      roundUp,
       receipt: scan.state === "done" ? { ...scan.receipt, total } : null,
     };
     updateShift((s) => ({
       ...s,
       meals: [meal, ...s.meals],
-      rotation: cook ? afterCooked(s.rotation, cook) : s.rotation,
+      // A vendored meal is nobody's turn, so the rotation stays put.
+      rotation: cook && !vendored ? afterCooked(s.rotation, cook) : s.rotation,
     }));
     onSaved(
-      `Saved. ${formatMoney(share)} a plate.` +
+      `Saved. ${formatMoney(share)} a plate.` + (extra ? ` ${formatMoney(extra)} rounds up to the kitty.` : "") +
         (reimbursed ? ` The kitty pays ${memberName(shift, payer)} back.` : payer === "kitty" ? "" : ` Eaters pay ${memberName(shift, payer)} back.`),
     );
     go("home");
@@ -163,12 +171,17 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
           ))}
         </Pick>
         {tried && eaters.length === 0 && <div className="error" style={{ marginTop: 8 }}>Pick at least one person who ate.</div>}
-        <Pick label="Cooked" value={cook ? memberName(shift, cook) : "Nobody picked"} open={open === "cook"} onToggle={() => toggle("cook")}>
+        <Pick label="Cooked" value={vendored ? "Vendored (restaurant)" : cook ? memberName(shift, cook) : "Nobody picked"}
+          open={open === "cook"} onToggle={() => toggle("cook")}>
           {shift.rotation.map((id) => (
-            <button type="button" key={id} className="chip" aria-pressed={cook === id} onClick={() => { setCook(id); setOpen(null); }}>
+            <button type="button" key={id} className="chip" aria-pressed={!vendored && cook === id}
+              onClick={() => { setCook(id); setVendored(false); setOpen(null); }}>
               {memberName(shift, id)}
             </button>
           ))}
+          <button type="button" className="chip" aria-pressed={vendored} onClick={() => { setVendored(true); setOpen(null); }}>
+            Vendored (restaurant)
+          </button>
         </Pick>
         <Pick label="Meal" value={title.trim() || "Add a name (optional)"} open={open === "title"} onToggle={() => toggle("title")}>
           <label htmlFor="meal-title" className="sr-only">What's for chow?</label>
@@ -180,6 +193,7 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
         <div className="small" style={{ fontSize: 14, textAlign: "center" }}>
           <strong className="num" style={{ color: "var(--ink)" }}>{formatMoney(share)}</strong> each.{" "}
           {payer === "kitty" ? "Paid from the kitty." : reimbursed ? `The kitty pays ${memberName(shift, payer)} back.` : `Eaters pay ${memberName(shift, payer)} back.`}
+          {extra > 0 && ` Rounded up: ${formatMoney(extra)} to the kitty.`}
         </div>
       )}
 

@@ -15,6 +15,8 @@ const CREW: Member[] = [
   { id: "luis", name: "Luis G.", role: "Probie" },
 ];
 
+const RESTAURANTS = ["Taqueria run", "Pizza night", "Burger stand", "Pho takeout", "BBQ takeout"];
+
 const DISHES = [
   "Tri-tip and beans", "Chicken enchiladas", "Breakfast burritos", "Chili and cornbread",
   "Spaghetti and meatballs", "Pulled pork sandwiches", "Carne asada tacos", "Chicken fried steak",
@@ -55,9 +57,11 @@ export function demoData(today: CalendarDate): AppData {
   let rot: MemberId[] = ids.slice();
   let n = 0;
   for (let d = jan1; d <= today; d = addDays(d, 3)) {
+    // About one meal in ten is vendored: bought at a restaurant, nobody's turn.
+    const vendored = r() < 0.1;
     // Usually the rotation holds; sometimes someone trades a shift.
-    const cook = r() < 0.25 ? pick(r, ids) : rot[0];
-    rot = [...rot.filter((id) => id !== cook), cook];
+    const cook = vendored ? null : r() < 0.25 ? pick(r, ids) : rot[0];
+    if (cook) rot = [...rot.filter((id) => id !== cook), cook];
     const eaters = ids.filter(() => r() > 0.12);
     if (eaters.length < 3) continue;
     const kittyCard = r() < 0.25;
@@ -65,10 +69,11 @@ export function demoData(today: CalendarDate): AppData {
     meals.push({
       id: "seed_meal_" + n++,
       date: d,
-      title: pick(r, DISHES),
+      title: vendored ? pick(r, RESTAURANTS) : pick(r, DISHES),
       total,
-      payer: kittyCard ? "kitty" : r() < 0.7 ? cook : pick(r, ids),
+      payer: kittyCard ? "kitty" : cook && r() < 0.7 ? cook : pick(r, ids),
       cook,
+      vendored,
       eaters,
       kittyReimbursed: !kittyCard,
       receipt: null,
@@ -103,6 +108,7 @@ export function demoData(today: CalendarDate): AppData {
     reimburse: "kitty",
     crewSeesKitty: false,
     crewSeesRotation: false,
+    roundUp: false,
     openingBalance: 61240,
     members: CREW,
     rotation: rot,
@@ -123,7 +129,7 @@ export function emptyShift(id: string, station: string, name: string, treasurer:
   return {
     id, station, name,
     treasurerId: treasurer.id,
-    funding: "dues", monthlyDues: 2000, reimburse: "kitty", crewSeesKitty: false, crewSeesRotation: false, openingBalance: 0,
+    funding: "dues", monthlyDues: 2000, reimburse: "kitty", crewSeesKitty: false, crewSeesRotation: false, roundUp: false, openingBalance: 0,
     members: [treasurer], rotation: [treasurer.id],
     meals: [], settlements: [], contributions: [], expenses: [],
   };

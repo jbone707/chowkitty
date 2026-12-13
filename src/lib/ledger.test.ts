@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { kittySummary, netBalances, splitShares, suggestTransfers } from "./ledger";
-import { afterCooked, skipNext, syncRotation } from "./rotation";
+import { kittySummary, mealShares, netBalances, splitShares, suggestTransfers } from "./ledger";
+import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
-import { yearWrapUp } from "./wrapup";
+import { cookCounts, yearWrapUp } from "./wrapup";
 import type { Meal, Shift } from "./types";
 
 function shift(meals: Meal[], extra: Partial<Shift> = {}): Shift {
   return {
     id: "s", station: "Station 1", name: "A Shift", treasurerId: "a",
-    funding: "dues", monthlyDues: 2000, reimburse: "eaters", crewSeesKitty: false, crewSeesRotation: false, openingBalance: 10000,
+    funding: "dues", monthlyDues: 2000, reimburse: "eaters", crewSeesKitty: false, crewSeesRotation: false, roundUp: false, openingBalance: 10000,
     members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), role: "" })),
     rotation: ["a", "b", "c"], meals, settlements: [], contributions: [], expenses: [],
     ...extra,
@@ -83,6 +83,9 @@ describe("rotation", () => {
   it("whoever cooked goes to the bottom", () => {
     expect(afterCooked(["a", "b", "c"], "b")).toEqual(["a", "c", "b"]);
   });
+  it("make next moves one person to the top, the rest keep their order", () => {
+    expect(makeNext(["a", "b", "c", "d"], "c")).toEqual(["c", "a", "b", "d"]);
+  });
   it("new members join at the bottom, gone members drop out", () => {
     expect(syncRotation(["a", "b", "c"], ["a", "c", "d"])).toEqual(["a", "c", "d"]);
   });
@@ -116,5 +119,44 @@ describe("yearWrapUp", () => {
     expect(w.topSpenders[0]).toEqual({ memberId: "b", value: 5000 });
     expect(w.mostCooked).toEqual({ title: "Tacos", times: 2 });
     expect(w.biggestReceipt?.total).toBe(9000);
+  });
+});
+
+describe("cookCounts", () => {
+  it("counts this year's cooks and ignores vendored meals", () => {
+    const c = cookCounts(
+      shift([
+        meal({ cook: "a" }),
+        meal({ cook: "a" }),
+        meal({ cook: null, vendored: true }),
+        meal({ cook: "b", vendored: true }),
+        meal({ cook: "c", date: "2025-06-01" }),
+      ]),
+      2026,
+    );
+    expect([...c]).toEqual([["a", 2]]);
+  });
+});
+
+describe("round up", () => {
+  it("rounds each share up to the dollar, extra owed to the kitty", () => {
+    const m = meal({ total: 3410, payer: "a", eaters: ["a", "b", "c"], roundUp: true });
+    const { shares, extra } = mealShares(m);
+    expect([...shares.values()]).toEqual([1200, 1200, 1200]);
+    expect(extra).toBe(190);
+    const net = netBalances(shift([m]));
+    expect(net.get("a")).toBe(3410 - 1200);
+    expect(net.get("b")).toBe(-1200);
+    expect(net.get("kitty")).toBe(190);
+    expect([...net.values()].reduce((x, y) => x + y, 0)).toBe(0);
+  });
+  it("paying the kitty its extra squares it and adds to the balance", () => {
+    const s = shift([meal({ total: 3410, payer: "a", eaters: ["a", "b", "c"], roundUp: true })]);
+    s.settlements.push({ id: "k", date: "2026-12-02", from: "b", to: "kitty", amount: 190 });
+    expect(netBalances(s).has("kitty")).toBe(false);
+    expect(kittySummary(s).moneyIn).toBe(190);
+  });
+  it("whole-dollar shares add nothing", () => {
+    expect(mealShares(meal({ total: 3000, eaters: ["a", "b", "c"], roundUp: true })).extra).toBe(0);
   });
 });

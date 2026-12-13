@@ -45,10 +45,11 @@ export function WrapUp() {
       </section>
       <Board title="Top cook" rows={w.topCooks.slice(0, 1)} shift={shift} fmt={(v) => plural(v, "meal")} />
       <Board title="Top shopper" rows={w.topSpenders.slice(0, 1)} shift={shift} fmt={formatMoneyRounded} />
-      {(w.mostCooked || w.biggestReceipt) && (
+      {(w.mostCooked || w.biggestReceipt || w.vendored > 0) && (
         <div className="card" style={{ fontSize: 14, lineHeight: 1.45 }}>
           {w.mostCooked && <>Most cooked meal: <strong>{w.mostCooked.title}</strong> ({plural(w.mostCooked.times, "time")}). </>}
-          {w.biggestReceipt && <>Biggest single receipt: <strong>{formatMoney(w.biggestReceipt.total)}</strong> for {w.biggestReceipt.title}.</>}
+          {w.biggestReceipt && <>Biggest single receipt: <strong>{formatMoney(w.biggestReceipt.total)}</strong> for {w.biggestReceipt.title}. </>}
+          {w.vendored > 0 && <>Vendored <strong>{plural(w.vendored, "time")}</strong>.</>}
         </div>
       )}
     </div>

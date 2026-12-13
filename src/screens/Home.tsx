@@ -3,6 +3,7 @@ import { ChevronIcon } from "../components/icons";
 import { formatLongDate, formatMoney, monthOf, yearOf } from "../lib/format";
 import { duesPaid, kittySummary, netBalances } from "../lib/ledger";
 import { skipNext } from "../lib/rotation";
+import { cookCounts } from "../lib/wrapup";
 import { href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 
@@ -10,6 +11,7 @@ import { memberName, useStore } from "../lib/store";
 export function Home() {
   const { shift, data, today, isTreasurer, seesKitty, seesRotation, updateShift } = useStore();
   const [showRotation, setShowRotation] = useState(false);
+  const cooked = cookCounts(shift, yearOf(today));
   usePageTitle("Shift");
 
   const mine = netBalances(shift).get(data.meId) ?? 0;
@@ -50,7 +52,8 @@ export function Home() {
                   {shift.rotation.slice(1).map((id, i) => (
                     <li key={id} style={{ display: "flex", gap: 12, padding: "8px 0", borderTop: "1px solid var(--line-soft)" }}>
                       <span className="num small" style={{ width: 18, fontWeight: 700 }}>{i + 2}</span>
-                      <span style={{ fontWeight: 500 }}>{memberName(shift, id)}{id === data.meId ? " (you)" : ""}</span>
+                      <span style={{ fontWeight: 500, flex: 1 }}>{memberName(shift, id)}{id === data.meId ? " (you)" : ""}</span>
+                      <span className="small num">{cooked.get(id) ?? 0} cooked</span>
                     </li>
                   ))}
                 </ol>

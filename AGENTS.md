@@ -40,6 +40,12 @@ Each shift at each station has its own kitty and one treasurer.
   crew and other shifts. The treasurer decides whether crew can see the kitty balance (`crewSeesKitty`,
   default off). Likewise `crewSeesRotation` (default off): when on, crew can open the whole cook
   rotation from "Cooking next shift"; when off they see only who is next. Until accounts exist, Crew > "Try the other view" switches which person this phone is.
+- **Cook rotation** (2026-12-12, James). The treasurer can pick anyone out of order (Make next);
+  logging a meal moves only that cook to the bottom. Each name shows times cooked this year.
+  A **vendored** meal (bought at a restaurant) is nobody's turn and leaves the rotation alone.
+- **Round up** (2026-12-12, James). Treasurer switch, off by default: each eater's share rounds up
+  to the whole dollar and the extra is owed to the kitty (shows in Settle Up as "pays the kitty").
+  Only applies when eaters pay the shopper back. Fixed per meal when saved.
 - **Demo data is fictional** (2026-12-12). The Station 7 C Shift crew in `seed.ts` is made up.
 - chowkitty.com hookup is v2.
 

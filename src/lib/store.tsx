@@ -14,7 +14,7 @@ function load(): AppData {
       const data = JSON.parse(raw) as AppData;
       if (data.version === 1 && data.shifts.length) {
         // Older saves predate the crew visibility settings: default them off.
-        return { ...data, shifts: data.shifts.map((s) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false, crewSeesRotation: s.crewSeesRotation ?? false })) };
+        return { ...data, shifts: data.shifts.map((s) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false, crewSeesRotation: s.crewSeesRotation ?? false, roundUp: s.roundUp ?? false })) };
       }
     }
   } catch {
