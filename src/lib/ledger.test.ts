@@ -4,7 +4,9 @@ import { addMeal, addReceiptTo, canRemoveMeal, resplitReceipts, splitByWeight, c
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { checkShifts, moveShiftDates } from "./history";
-import { setOwed, shiftOwed } from "./balance";
+import { coverTabs, priorOwed, setOwed, shiftOwed, totalOwed } from "./balance";
+import { demoData } from "./seed";
+import { nextShift } from "./tour";
 import { cookCounts, yearWrapUp } from "./wrapup";
 import { activeCoTreasurers, canRunBooks, isMainTreasurer } from "./roles";
 import type { Meal, Shift } from "./types";
@@ -482,5 +484,82 @@ describe("marking paid: to the cook or to the kitty", () => {
     s = pay(s, "kitty", "a", 1000); // the kitty pays the cook back what's left
     expect([...shiftOwed(s).values()]).toEqual([0, 0, 0]);
     expect(kittySummary(s).balance).toBe(kitty0);
+  });
+});
+
+describe("running totals: regulars who don't pay every shift", () => {
+  const pay = (sh: Shift, from: string, to: string, amount: number, tourId: string, date = "2026-12-13"): Shift =>
+    ({ ...sh, settlements: [...sh.settlements, { id: from + to + tourId + amount, date, from, to, amount, tourId }] });
+  // Two shifts. a buys 30.00 each time, a/b/c eat.
+  function twoShifts(payB: boolean): Shift {
+    const base = shift([], { plan: [["dinner"]] });
+    let s: Shift = { ...base, tour: startTour(base, "2026-12-07", "t1") };
+    s = addReceiptTo(s, [s.tour!.meals[0].id], { id: "r1", by: "a", amount: 3000, receipt: null });
+    s = { ...s, meals: [{ ...meal({ id: "m1", date: "2026-12-07", tourId: "t1", receipts: s.tour!.meals[0].receipts }) }], tour: { ...s.tour!, meals: s.tour!.meals.map((m) => ({ ...m, status: "done" as const, mealId: "m1" })) } };
+    s = pay(s, "c", "kitty", 1000, "t1", "2026-12-08");
+    if (payB) s = pay(s, "b", "kitty", 1000, "t1", "2026-12-08");
+    s = pay(s, "kitty", "a", 2000, "t1", "2026-12-08");
+    s = nextShift(s, "2026-12-13", "t2");
+    return addReceiptTo(s, [s.tour!.meals[0].id], { id: "r2", by: "a", amount: 3000, receipt: null });
+  }
+  it("what b didn't pay last shift carries into this one", () => {
+    const s = twoShifts(false);
+    expect(priorOwed(s).get("b")).toBe(1000);
+    expect(shiftOwed(s).get("b")).toBe(1000);
+    expect(totalOwed(s).get("b")).toBe(2000);
+    expect(totalOwed(s).get("c")).toBe(1000);
+    expect(priorOwed(s).get("a")).toBe(0);
+  });
+  it("someone who paid every shift carries nothing", () => {
+    const s = twoShifts(true);
+    expect(priorOwed(s).get("b")).toBe(0);
+    expect(totalOwed(s).get("b")).toBe(1000);
+  });
+  it("paying the whole running total this shift clears it, without making them owed money", () => {
+    let s = twoShifts(false);
+    s = pay(s, "b", "kitty", 2000, "t2");
+    expect(totalOwed(s).get("b")).toBe(0);
+    expect(shiftOwed(s).get("b")).toBe(-1000); // this shift alone looks overpaid; the total is what counts
+  });
+  it("totals match the all-time balances once meals are closed out", () => {
+    const s = twoShifts(false);
+    const closed: Shift = { ...s, meals: [...s.meals, meal({ id: "m2", date: "2026-12-13", tourId: "t2", receipts: s.tour!.meals[0].receipts })], tour: { ...s.tour!, meals: s.tour!.meals.map((m) => ({ ...m, status: "done" as const, mealId: "m2" })) } };
+    const net = netBalances(closed);
+    for (const id of ["a", "b", "c"]) expect(totalOwed(closed).get(id)).toBe(-(net.get(id) ?? 0));
+  });
+  it("the treasurer types someone's whole amount, earlier shifts included", () => {
+    const s = setOwed(twoShifts(false), "b", 1500, "adj", "2026-12-13");
+    expect(totalOwed(s).get("b")).toBe(1500);
+  });
+});
+
+describe("people not on this shift", () => {
+  it("their unpaid shares are grouped by who they pay, oldest first", () => {
+    const s = shift([
+      meal({ id: "x1", date: "2026-12-01", eaters: ["a", "b", "g1"] }),
+      meal({ id: "x2", date: "2026-12-07", eaters: ["a", "b", "g1", "g2"], total: 4000 }),
+    ], { guests: [{ id: "g1", name: "G1", role: "Overtime" }, { id: "g2", name: "G2", role: "Trade" }] });
+    const tabs = coverTabs(s);
+    expect(tabs.map((t) => [t.from, t.to, t.amount, t.since])).toEqual([["g1", "a", 2000, "2026-12-01"], ["g2", "a", 1000, "2026-12-07"]]);
+  });
+});
+
+describe("the month-long demo", () => {
+  const d = demoData("2026-12-13").shifts[0];
+  it("has five past 48s with covers every day", () => {
+    const month = (d.pastTours ?? []).filter((t) => t.id.startsWith("seed_tour_m"));
+    expect(month).toHaveLength(5);
+    for (const t of month) for (const day of t.days) expect(day.covers.length).toBeGreaterThanOrEqual(1);
+  });
+  it("regulars who never paid carry the most; two covers still owe", () => {
+    const tot = totalOwed(d);
+    expect(tot.get("ray")!).toBeGreaterThan(5000);
+    expect(tot.get("chris")!).toBeGreaterThan(5000);
+    expect(tot.get("mike")).toBe(0);
+    expect(new Set(coverTabs(d).map((t) => t.from)).size).toBe(2);
+  });
+  it("adds up: what regulars owe, minus what they're owed, is what the kitty is out", () => {
+    const tot = [...totalOwed(d).values()].reduce((a, b) => a + b, 0);
+    expect(tot).toBe(netBalances(d).get("kitty") ?? 0);
   });
 });

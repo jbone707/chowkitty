@@ -1,6 +1,6 @@
-import { crewCheck, mealNet } from "./ledger";
+import { crewCheck, guestDues, mealNet, netBalances, type Due } from "./ledger";
 import { dayDate, mealEaters, pennyOrder, pennyStart, receiptsTotal } from "./tour";
-import type { Cents, Meal, MemberId, PlannedMeal, Shift, Tour } from "./types";
+import type { Cents, Meal, MemberId, PlannedMeal, Settlement, Shift, Tour } from "./types";
 
 /** A meal not closed out yet, as it would log today: its receipts split among who's eating. */
 export function draftMeal(shift: Shift, tour: Tour, p: PlannedMeal): Meal {
@@ -33,18 +33,55 @@ export function shiftOwed(shift: Shift): Map<MemberId, Cents> {
   for (const c of shift.charges) if (c.tourId === t.id && c.to) add(c.memberId, c.amount);
   for (const a of shift.adjustments ?? []) if (a.tourId === t.id) add(a.memberId, a.amount);
   for (const s of shift.settlements) {
-    if (s.date < t.start) continue;
+    // Money from covers to the shopper is already in mealNet.
+    if (!inTour(s, t) || (!isCrew(s.from) && s.from !== "kitty")) continue;
     add(s.from, -s.amount);
     add(s.to, s.amount);
   }
   return out;
 }
 
-/** The treasurer sets what someone owes for this shift. Saved as the difference; totals need confirming again. */
+/** A payment belongs to this shift when it was marked on it, or (older ones) made since it started. */
+const inTour = (s: Settlement, t: Tour) => (s.tourId ? s.tourId === t.id : s.date >= t.start);
+
+/**
+ * What each regular still owes from earlier shifts (positive), or is still owed (negative).
+ * Regulars don't pay every shift, so this carries over until they pay. Everything before
+ * this shift: its meals, charges, changes by hand and payments.
+ */
+export function priorOwed(shift: Shift): Map<MemberId, Cents> {
+  const t = shift.tour;
+  const out = new Map<MemberId, Cents>(shift.members.map((m) => [m.id, 0]));
+  if (!t) {
+    for (const [id, v] of netBalances(shift)) if (out.has(id)) out.set(id, -v || 0);
+    return out;
+  }
+  const before = netBalances({
+    ...shift,
+    meals: shift.meals.filter((m) => m.tourId !== t.id),
+    charges: shift.charges.filter((c) => c.tourId !== t.id),
+    adjustments: (shift.adjustments ?? []).filter((a) => a.tourId !== t.id),
+    settlements: shift.settlements.filter((s) => !inTour(s, t)),
+  });
+  for (const [id, v] of before) if (out.has(id)) out.set(id, -v || 0);
+  return out;
+}
+
+/** Each regular's running total: earlier shifts carried over plus this shift so far. Positive: they owe. */
+export function totalOwed(shift: Shift): Map<MemberId, Cents> {
+  const prior = priorOwed(shift);
+  const now = shiftOwed(shift);
+  return new Map(shift.members.map((m) => [m.id, (prior.get(m.id) ?? 0) + (now.get(m.id) ?? 0)]));
+}
+
+/**
+ * The treasurer sets what someone owes in all (earlier shifts included). Saved on this shift
+ * as the difference; totals need confirming again.
+ */
 export function setOwed(shift: Shift, memberId: MemberId, target: Cents, id: string, today: string): Shift {
   const t = shift.tour;
   if (!t) return shift;
-  const diff = target - (shiftOwed(shift).get(memberId) ?? 0);
+  const diff = target - (totalOwed(shift).get(memberId) ?? 0);
   if (!diff) return shift;
   return {
     ...shift,
@@ -89,4 +126,31 @@ export function owedReasons(shift: Shift): Map<MemberId, string> {
     if (parts.length) out.set(m.id, parts.join(", "));
   }
   return out;
+}
+
+/** One person not on this shift (overtime, trade, guest) and everything they still owe one payee. */
+export interface CoverTab {
+  from: MemberId;
+  to: string;
+  amount: Cents;
+  dues: Due[];
+  /** Their oldest unpaid day. */
+  since: string;
+}
+
+/**
+ * People who aren't regulars here, grouped by who they pay, oldest first. They pay the same
+ * day, so anything here is late or due today.
+ */
+export function coverTabs(shift: Shift): CoverTab[] {
+  const map = new Map<string, CoverTab>();
+  for (const d of guestDues(shift)) {
+    const k = d.from + "|" + d.to;
+    const tab = map.get(k) ?? { from: d.from, to: d.to, amount: 0, dues: [], since: d.date };
+    tab.amount += d.amount;
+    tab.dues.push(d);
+    if (d.date < tab.since) tab.since = d.date;
+    map.set(k, tab);
+  }
+  return [...map.values()].sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : b.amount - a.amount));
 }

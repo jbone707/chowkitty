@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { demoData } from "./seed";
+import { DEMO_VERSION, demoData } from "./seed";
 import { todayLocal } from "./format";
 import { canRunBooks, isMainTreasurer } from "./roles";
 import { resplitReceipts, settleRotation } from "./tour";
@@ -48,7 +48,7 @@ export function repair(data: AppData): AppData {
   });
   const activeShiftId = shifts.some((s) => s.id === data.activeShiftId) ? data.activeShiftId : shifts[0].id;
   const meId = shifts[0].members.some((m) => m.id === data.meId) ? data.meId : shifts[0].treasurerId;
-  return { version: 2, meId, activeShiftId, shifts };
+  return { version: 2, demo: data.demo, meId, activeShiftId, shifts };
 }
 
 function load(): AppData {
@@ -56,7 +56,8 @@ function load(): AppData {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const data = JSON.parse(raw) as AppData;
-      if (data.version === 2 && Array.isArray(data.shifts) && data.shifts.length) return repair(data);
+      // v1 is a preview: a save from an older demo is replaced so the new scenario shows.
+      if (data.version === 2 && data.demo === DEMO_VERSION && Array.isArray(data.shifts) && data.shifts.length) return repair(data);
     }
   } catch {
     // Unreadable data falls through to the demo.

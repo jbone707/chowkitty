@@ -1,6 +1,11 @@
 import { monthOf } from "./format";
-import { startTour } from "./tour";
-import type { AppData, CalendarDate, Contribution, Meal, Member, MemberId, Shift, Tour } from "./types";
+import { addReceiptTo, startTour } from "./tour";
+import { draftMeal, shiftOwed, totalOwed } from "./balance";
+import { crewCheck, mainShopper, mealShares } from "./ledger";
+import type { AppData, CalendarDate, Contribution, Cents, Meal, Member, MemberId, Settlement, Shift, Tour } from "./types";
+
+/** Bump when the demo changes enough that old preview saves should be replaced (3: a month of shifts). */
+export const DEMO_VERSION = 3;
 
 // Fictional demo crew. Every name here is made up.
 
@@ -54,10 +59,11 @@ export function demoData(today: CalendarDate): AppData {
   const year = today.slice(0, 4);
   const jan1 = `${year}-01-01`;
 
-  // A meal every third day (one shift's rotation), from Jan 1 up to today.
+  // Before the last month: a dinner every third day, from Jan 1. All settled long ago.
+  const monthStart = addDays(today, -6 * MONTH_TOURS);
   let rot: MemberId[] = ids.slice();
   let n = 0;
-  for (let d = jan1; d < today; d = addDays(d, 3)) {
+  for (let d = jan1; d < addDays(monthStart, -1); d = addDays(d, 3)) {
     // About one meal in ten is vendored: bought at a restaurant, nobody's turn.
     const vendored = r() < 0.1;
     // Usually the rotation holds; sometimes someone trades a shift.
@@ -80,11 +86,6 @@ export function demoData(today: CalendarDate): AppData {
       kittyReimbursed: !kittyCard,
       receipt: null,
     });
-  }
-
-  // The last three meals settle into "eaters pay them back" so Settle Up has something on it.
-  for (const m of meals.slice(-3)) {
-    if (m.payer !== "kitty") m.kittyReimbursed = false;
   }
 
   // One past shift that needs fixing, for the calendar: lunch never closed out, dinner with no receipt.
@@ -138,12 +139,15 @@ export function demoData(today: CalendarDate): AppData {
     openingBalance: 61240,
     members: CREW,
     rotation: rot,
-    meals: meals.reverse(),
+    meals: [],
     guests: [],
     favorites: [],
     settlements: [],
     contributions,
   };
+
+  cShift.meals = meals.reverse();
+  playMonth(cShift, today, r);
 
   // James liked a few things Tina and Mike cooked, so the favorites show up.
   for (const cook of ["tina", "mike"]) {
@@ -153,5 +157,133 @@ export function demoData(today: CalendarDate): AppData {
   // The demo starts on day 1 of a 48, before roll call.
   cShift.tour = startTour(cShift, today, "seed_tour");
 
-  return { version: 2, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
+  return { version: 2, demo: DEMO_VERSION, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
+}
+
+// ---------------------------------------------------------------------------
+// The last month, played out shift by shift (James, 2026-12-13): a 48 every sixth day,
+// one or two regulars off most days with overtime or trades filling in, real-looking
+// receipts (and a forgotten-item run now and then). Covers pay the shopper the same day,
+// except two who didn't. Regulars don't all pay every shift, so their totals carry over.
+
+const MONTH_TOURS = 5;
+
+/** Overtime and trades from other stations and shifts. Made-up names. */
+const COVERS: Member[] = [
+  { id: "cov_kyle", name: "Kyle M.", role: "Overtime" },
+  { id: "cov_ana", name: "Ana R.", role: "Trade" },
+  { id: "cov_ben", name: "Ben S.", role: "Overtime" },
+  { id: "cov_jordan", name: "Jordan F.", role: "Trade" },
+  { id: "cov_pete", name: "Pete V.", role: "Overtime" },
+  { id: "cov_nate", name: "Nate H.", role: "Overtime" },
+];
+
+/** How each regular pays: every shift, once mid-month, part of it, or not yet this month. */
+const PAYS: Record<MemberId, "every" | "lump" | "part" | "never"> = {
+  james: "every", mike: "every", sofia: "every", luis: "every",
+  dave: "lump", marcus: "lump", tina: "part", ray: "never", chris: "never",
+};
+
+/** Shifts (counting back from today) where one cover never paid: [shift, day]. */
+const SKIPPED: [number, number][] = [[4, 1], [1, 0]];
+
+const LUNCHES = ["Turkey clubs", "Chicken Caesar wraps", "Tortilla soup", "Cheesesteaks", "Taco salad", "BLTs and chips"];
+const BREAKFASTS = ["Pancakes and bacon", "Chorizo and eggs", "Biscuits and gravy", "French toast", "Breakfast burritos"];
+
+const cents = (r: () => number, lo: number, hi: number): Cents => Math.round((lo + r() * (hi - lo)) * 100);
+
+export function playMonth(shift: Shift, today: CalendarDate, r: () => number): void {
+  const ids = shift.members.map((m) => m.id);
+  shift.guests.push(...COVERS);
+  shift.pastTours = shift.pastTours ?? [];
+  const isCrew = crewCheck(shift);
+  const pay = (s: Omit<Settlement, "id">) => shift.settlements.push({ id: `seed_pay_${shift.settlements.length}`, ...s });
+  let coverAt = 0;
+
+  for (let k = MONTH_TOURS; k >= 1; k--) {
+    const start = addDays(today, -6 * k);
+    const id = `seed_tour_m${k}`;
+    const t = startTour(shift, start, id);
+    const cook = shift.rotation[0];
+    // One or two regulars off each day (never the cook), a cover for each and sometimes an extra.
+    t.days = t.days.map(() => {
+      const pool = ids.filter((x) => x !== cook);
+      const offCount = r() < 0.55 ? 1 : 2;
+      const off: MemberId[] = [];
+      while (off.length < offCount) {
+        const x = pick(r, pool);
+        if (!off.includes(x)) off.push(x);
+      }
+      const covers = off.map((forId) => ({ id: COVERS[coverAt++ % COVERS.length].id, forId }));
+      if (offCount === 1 && r() < 0.35) covers.push({ id: COVERS[coverAt++ % COVERS.length].id, forId: null as unknown as MemberId });
+      return { here: ids.filter((x) => !off.includes(x)), covers: covers.map((c) => ({ id: c.id, forId: c.forId ?? null })) };
+    });
+    t.cooks = [cook, null];
+    t.cookConfirmed = true;
+    t.totalsConfirmed = true;
+    // Training knocked out a lunch on one shift.
+    if (k === 3) t.meals = t.meals.map((m) => (m.day === 1 && m.kind === "lunch" ? { ...m, status: "skipped" as const } : m));
+    // Someone sits out a meal now and then.
+    t.meals = t.meals.map((m) => (m.status === "open" && r() < 0.3 ? { ...m, notEating: [pick(r, t.days[m.day].here!)] } : m));
+    shift.tour = t;
+    const skip = SKIPPED.find(([kk]) => kk === k);
+    const skipper = skip ? t.days[skip[1]].covers[0]?.id : undefined;
+
+    // Day 1 and day 2 shopping, by the cook, for each day's meals. Sometimes a forgotten item.
+    for (let d = 0; d < 2; d++) {
+      const dayMeals = t.meals.filter((m) => m.day === d && m.status === "open").map((m) => m.id);
+      const total = d === 0 ? cents(r, 96, 148) : cents(r, 128, 196);
+      Object.assign(shift, addReceiptTo(shift, dayMeals, { id: `${id}_rcpt${d}`, by: cook, amount: total, receipt: null }));
+      if (r() < 0.45) {
+        const by = pick(r, shift.tour!.days[d].here!.filter((x) => x !== cook));
+        Object.assign(shift, addReceiptTo(shift, [dayMeals[dayMeals.length - 1]], { id: `${id}_extra${d}`, by, amount: cents(r, 6, 22), receipt: null }));
+      }
+    }
+
+    // Close out every meal the way the treasurer would.
+    const tour = shift.tour!;
+    for (const p of tour.meals) {
+      if (p.status !== "open") continue;
+      const date = addDays(start, p.day);
+      const meal: Meal = {
+        ...draftMeal(shift, tour, p),
+        id: `${id}_meal_${p.day}_${p.kind}`,
+        cook,
+        title: p.kind === "dinner" ? pick(r, DISHES) : p.kind === "lunch" ? pick(r, LUNCHES) : pick(r, BREAKFASTS),
+      };
+      shift.meals.unshift(meal);
+      tour.meals = tour.meals.map((m) => (m.id === p.id ? { ...m, status: "done" as const, mealId: meal.id } : m));
+      // Covers pay the shopper the same day, except the ones who skipped out.
+      for (const [who, amount] of mealShares(meal, isCrew).shares) {
+        if (isCrew(who) || who === skipper) continue;
+        pay({ date, from: who, to: mainShopper(meal), amount, mealId: meal.id });
+      }
+    }
+
+    // End of the shift: who pays now, and the kitty pays the shoppers back
+    // (all but the last shift, still waiting to be paid back).
+    const end = addDays(start, 1);
+    const owed = shiftOwed(shift);
+    for (const m of shift.members) {
+      const v = owed.get(m.id) ?? 0;
+      if (v > 0 && PAYS[m.id] === "every") pay({ date: end, from: m.id, to: "kitty", amount: v, tourId: id });
+      if (v > 0 && PAYS[m.id] === "part") pay({ date: end, from: m.id, to: "kitty", amount: Math.round(v / 200) * 100, tourId: id });
+    }
+    if (k === 3) {
+      // Mid-month, Dave and Marcus square up for everything so far.
+      const all = totalOwed(shift);
+      for (const who of ids.filter((x) => PAYS[x] === "lump")) {
+        const due = all.get(who) ?? 0;
+        if (due > 0) pay({ date: end, from: who, to: "kitty", amount: due, tourId: id });
+      }
+    }
+    if (k > 1) for (const m of shift.members) {
+      const v = owed.get(m.id) ?? 0;
+      if (v < 0) pay({ date: end, from: "kitty", to: m.id, amount: -v, tourId: id });
+    }
+
+    shift.rotation = [...shift.rotation.filter((x) => x !== cook), cook];
+    shift.pastTours.push({ ...tour, cooks: [cook, cook], rotated: [cook] });
+    shift.tour = null;
+  }
 }

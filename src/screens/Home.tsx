@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { centsToInput, formatDate, formatLongDate, formatMoney, mealKindLabel, parseMoney, plural } from "../lib/format";
 import { guestDues, netBalances, suggestTransfers } from "../lib/ledger";
 import { More } from "../components/More";
+import { priorOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook, startTour } from "../lib/tour";
 import { go, href, usePageTitle } from "../lib/route";
@@ -17,6 +18,9 @@ export function Home() {
   const tour = shift.tour;
   const me = data.meId;
   const mine = netBalances(shift).get(me) ?? 0;
+  // Unpaid from earlier shifts carries over into what you owe now.
+  const carried = Math.min(Math.max(0, priorOwed(shift).get(me) ?? 0), Math.max(0, -mine));
+  const carriedLine = carried > 0 ? <span className="small" style={{ display: "block" }}>Includes {formatMoney(carried)} from earlier shifts</span> : null;
   // Who to pay: the treasurer (for the kitty), or straight to whoever bought the food.
   const treasurerFirst = shift.treasurerId === me ? "the kitty" : memberName(shift, shift.treasurerId).split(" ")[0];
   const payWho = shift.payThrough === "shopper"
@@ -62,7 +66,7 @@ export function Home() {
 
       {mine < 0 && !shift.tour?.totalsConfirmed && (
         <div className="quiet-link" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", cursor: "default" }}>
-          <span>You owe {formatMoney(mine)} so far</span>
+          <span>You owe {formatMoney(mine)} so far{carriedLine}</span>
           <span className="small">Waiting for {shift.treasurerId === me ? "you" : memberName(shift, shift.treasurerId).split(" ")[0]} to confirm totals</span>
         </div>
       )}
@@ -71,7 +75,8 @@ export function Home() {
           <span>
             {mine < 0 && shift.tour?.totalsConfirmed ? `You owe ${formatMoney(mine)}. ${payWho}` : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
             {(mine > 0 || (mine < 0 && shift.tour?.totalsConfirmed)) && myDues.length > 0 ? " · " : ""}
-            {myDues.length > 0 && `${plural(myDues.length, "cover")} owe you today`}
+            {myDues.length > 0 && `${plural(myDues.length, "cover")} owe you`}
+            {mine < 0 && shift.tour?.totalsConfirmed && carriedLine}
           </span>
           <span className="link-btn" style={{ padding: 0, minHeight: 0 }}>Settle up</span>
         </a>

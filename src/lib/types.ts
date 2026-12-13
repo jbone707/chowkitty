@@ -263,6 +263,8 @@ export interface Shift {
 
 export interface AppData {
   version: 2;
+  /** Which demo this save started from. An older demo is swapped for the new one on load. */
+  demo?: number;
   /** The person using this device. */
   meId: MemberId;
   activeShiftId: string;

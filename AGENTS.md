@@ -127,3 +127,8 @@ Each shift at each station has its own kitty and one treasurer.
 
 Kitty (the shift's shared fund), treasurer, shift, crew, chip in, dues, settle up, cook rotation,
 wrap-up. Say "pays them back", not "reimburse", on screen.
+
+## Running totals and people not on the shift (James, 2026-12-13)
+- Regulars don't pay every shift. What they owe carries over: Balance shows each regular's running total (earlier shifts plus this one), with "$X from earlier shifts". This Month has "Meal tabs, all shifts" (ate / paid this month, owes now). Me says "Includes $X from earlier shifts".
+- People not on this shift (overtime, trades, guests) sit at the top of Still owes, highlighted gold with a "Not on [shift]" tag, one line per person and who they pay, including late ones from earlier shifts.
+- The demo is a month of 48s (every sixth day) with 1-2 covers a day. Bump DEMO_VERSION in seed.ts when the demo changes; older preview saves are replaced on load.

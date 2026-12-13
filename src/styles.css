@@ -11,6 +11,8 @@
   --red-tint: #fbe9e7;
   --green-ink: #1f4d28;
   --green-tint: #eef5ef;
+  --gold-tint: #fdf2d6;
+  --gold-ink: #6e5000;
   --owed: #1f6b2e;
   --disabled: #c9c4ba;
   --display: Archivo, system-ui, sans-serif;
@@ -112,3 +114,6 @@ h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 800; 
 .pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 4px; border-bottom: 1px solid var(--line); }
 .pick .k { font-size: 13px; color: var(--muted); font-weight: 600; }
 .pick .v { font-size: 16px; font-weight: 600; }
+/* Not a regular on this shift (overtime, trade, guest): on top of Still owes, highlighted. */
+.row.visitor { background: var(--gold-tint); box-shadow: inset 4px 0 0 #f2b630; }
+.tag-visitor { display: inline-block; font-size: 11px; font-weight: 700; color: var(--gold-ink); background: #f8df9c; border-radius: 999px; padding: 2px 8px; margin-left: 6px; vertical-align: 2px; }

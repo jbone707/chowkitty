@@ -93,7 +93,8 @@ export function checkShifts(shift: Shift, records: ShiftRecord[] = shiftHistory(
       const noReceipt = r.meals.filter((m) => !m.vendored && !m.receipt && !m.receipts?.length).length;
       if (noReceipt) problems.push(`${noReceipt} meal${noReceipt === 1 ? "" : "s"} with no receipt`);
     }
-    if (unpaidGuests.length && !r.current) problems.push(`${unpaidGuests.length} cover${unpaidGuests.length === 1 ? "" : "s"} never paid`);
+    const unpaidPeople = new Set(unpaidGuests.map((g) => g.id)).size;
+    if (unpaidPeople && !r.current) problems.push(`${unpaidPeople} cover${unpaidPeople === 1 ? "" : "s"} never paid`);
     const o = owing.get(r.id) ?? [];
     const status: ShiftStatus = problems.length > 1 ? "red" : problems.length || o.length || unpaidGuests.length ? "yellow" : "green";
     out.set(r.id, { status, owing: o, unpaidGuests, problems });
