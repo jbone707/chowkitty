@@ -63,7 +63,7 @@ export function Home() {
         </a>
       )}
 
-      {rollDue && next ? (
+      {rollDue && next && isTreasurer ? (
         <section className="card" style={{ padding: 16 }} aria-label="Roll call">
           <div className="big" style={{ fontSize: 20 }}>Who's here{next.day === 0 ? " today" : ` on day ${next.day + 1}`}?</div>
           <div className="small" style={{ marginTop: 4 }}>Uncheck anyone who's off and add overtime or trades. It fills in who's eating and who cooks.</div>
@@ -234,7 +234,10 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
   const { shift, data, updateShift } = useStore();
   const isTreasurer = false;
   const me = data.meId;
-  const isCook = cook === me;
+  const confirmed = !!shift.tour?.cookConfirmed;
+  // The cook gets menus and receipts once confirmed, by the treasurer or by tapping "I'm cooking".
+  const isCook = confirmed && cook === me;
+  const claim = () => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, cook: me, cookConfirmed: true, guestCook: false } }));
   const kind = meal.kind;
   const so = receiptsTotal(meal);
   const [editing, setEditing] = useState(false);
@@ -269,7 +272,7 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
     <section className="card" style={{ padding: 16 }} aria-label={`Next up: ${kind}`}>
       <div className="small" style={{ fontWeight: 600 }}>Next up: {kind}</div>
       <div className="big" style={{ fontSize: 22 }}>
-        {cook ? (isCook ? "You're cooking" : `${memberName(shift, cook)} is cooking`) : "Nobody's cooking yet"}
+        {cook ? (cook === me ? (confirmed ? "You're cooking" : "You're up to cook") : `${memberName(shift, cook)} ${confirmed ? "is cooking" : "is up to cook"}`) : "Nobody's cooking yet"}
       </div>
       {editing ? (
         <form onSubmit={saveMenu} style={{ display: "flex", gap: 8, marginTop: 8 }}>
@@ -311,6 +314,8 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
         <div className="small num" style={{ marginTop: 6 }}>{plural(meal.receipts.length, "receipt")}, {formatMoney(so)} so far</div>
       )}
 
+      {!confirmed && <div className="small" style={{ marginTop: 4 }}>Not confirmed yet.</div>}
+      {!confirmed && <button className="btn primary" style={{ width: "100%", marginTop: 12 }} onClick={claim}>I'm cooking this shift</button>}
       {main && <button className="btn primary" style={{ width: "100%", marginTop: 12 }} onClick={() => go(main.route, meal.id)}>{main.label}</button>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0 16px", marginTop: 6 }}>
         {main?.route !== "receipt" && (

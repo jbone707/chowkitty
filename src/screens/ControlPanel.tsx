@@ -1,14 +1,17 @@
 import { formatDate, formatLongDate, formatMoney, mealKindLabel, plural } from "../lib/format";
 import { guestDues } from "../lib/ledger";
 import { newId } from "../lib/ids";
-import { currentDay, dayDate, nextMeal, receiptsTotal, resolveCooks, startTour } from "../lib/tour";
+import { addDays, currentDay, dayDate, nextMeal, receiptsTotal, shiftCook, startTour } from "../lib/tour";
 import { go, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
+import type { PlannedMeal } from "../lib/types";
 import { ShiftAmounts } from "./Home";
 
 // Run the Shift: the treasurer's control panel. Only what running the shift needs,
 // in the order it happens: who's cooking, who's working, then the meals.
 // Nothing personal here (dues, what you owe, favorites): that's on Me.
+const quiet = { padding: 0, minHeight: 0, font: "inherit", color: "inherit", background: "none", border: "none", textAlign: "left" as const, cursor: "pointer" };
+
 export function ControlPanel() {
   const { shift, today, updateShift } = useStore();
   usePageTitle("Run the Shift");
@@ -27,13 +30,12 @@ export function ControlPanel() {
   }
 
   const day = currentDay(tour);
-  const cooks = resolveCooks(shift, tour);
+  const cook = shiftCook(shift, tour);
   const next = nextMeal(tour);
-  const todays = tour.meals.filter((m) => m.day === day);
   const roll = tour.days[day];
   const off = roll.here ? shift.members.filter((m) => !roll.here!.includes(m.id)) : [];
   const dues = guestDues(shift).filter((d) => d.date === dayDate(tour, day));
-  const later = tour.meals.filter((m) => m.day > day);
+  const confirm = () => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, cook, cookConfirmed: true } }));
 
   return (
     <div className="stack-lg" style={{ gap: 22 }}>
@@ -43,35 +45,26 @@ export function ControlPanel() {
         <div className="small">{formatLongDate(dayDate(tour, day))}</div>
       </div>
 
-      <section aria-labelledby="cook-h" className="stack" style={{ gap: 8 }}>
-        <h2 id="cook-h" className="eyebrow" style={{ margin: 0 }}>Who's cooking</h2>
-        <div className="list">
-          {todays.map((m) => {
-            const cook = m.status === "open" ? cooks.get(m.id) ?? null : m.mealId ? shift.meals.find((x) => x.id === m.mealId)?.cook ?? null : null;
-            return (
-              <div className="row" key={m.id} style={{ padding: "6px 8px 6px 14px" }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700 }}>{mealKindLabel(m.kind)}</div>
-                  <div className="small">
-                    {m.status === "skipped" ? "Skipped" : cook ? memberName(shift, cook) + (m.guestCook ? " (guest cook)" : "") : "No cook yet"}
-                    {m.status === "done" ? " · logged" : ""}
-                  </div>
-                </div>
-                {m.status === "open" && <button type="button" className="link-btn" onClick={() => go("cook", m.id)}>Change</button>}
-              </div>
-            );
-          })}
+      <section className="card" style={{ padding: 16 }} aria-labelledby="cook-h">
+        <h2 id="cook-h" className="eyebrow" style={{ margin: 0 }}>Cooking this shift</h2>
+        <button type="button" style={{ ...quiet, display: "block", marginTop: 4 }} onClick={() => go("cook", "shift")} aria-label={`${cook ? memberName(shift, cook) : "Nobody"}. Pick someone else`}>
+          <span className="big" style={{ fontSize: 24 }}>{cook ? memberName(shift, cook) : "Nobody yet"}</span>
+        </button>
+        <div className="small" style={{ marginTop: 2 }}>
+          {tour.cookConfirmed
+            ? <span style={{ color: "var(--green-ink)", fontWeight: 600 }}>Confirmed{tour.guestCook ? ", guest cook" : ""}. They can add menus and receipts.</span>
+            : "Up next in the rotation. Tap the name to pick someone else."}
         </div>
+        {!tour.cookConfirmed && cook && (
+          <button className="btn primary" style={{ width: "100%", marginTop: 12 }} onClick={confirm}>Confirm {memberName(shift, cook).split(" ")[0]}</button>
+        )}
       </section>
 
       <section aria-labelledby="work-h" className="stack" style={{ gap: 8 }}>
         <h2 id="work-h" className="eyebrow" style={{ margin: 0 }}>Who's working</h2>
         {roll.here ? (
-          <div className="card" style={{ padding: "12px 14px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-              <div style={{ fontWeight: 600 }}>{roll.here.length} crew{roll.covers.length ? ` + ${plural(roll.covers.length, "cover")}` : ""}</div>
-              <button type="button" className="link-btn" onClick={() => go("here")}>Change</button>
-            </div>
+          <button type="button" className="card" onClick={() => go("here")} style={{ padding: "12px 14px", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}>
+            <div style={{ fontWeight: 600 }}>{roll.here.length} crew{roll.covers.length ? ` + ${plural(roll.covers.length, "cover")}` : ""}</div>
             {off.length > 0 && (
               <div className="small" style={{ marginTop: 4 }}>
                 Off: {off.map((m) => {
@@ -80,10 +73,10 @@ export function ControlPanel() {
                 }).join(", ")}
               </div>
             )}
-            {roll.covers.filter((c) => !c.forId).length > 0 && (
+            {roll.covers.some((c) => !c.forId) && (
               <div className="small">Extra: {roll.covers.filter((c) => !c.forId).map((c) => memberName(shift, c.id)).join(", ")}</div>
             )}
-          </div>
+          </button>
         ) : (
           <button className="btn primary" onClick={() => go("here")}>Take roll call</button>
         )}
@@ -91,25 +84,14 @@ export function ControlPanel() {
 
       <section aria-labelledby="meals-h" className="stack" style={{ gap: 8 }}>
         <h2 id="meals-h" className="eyebrow" style={{ margin: 0 }}>Meals</h2>
-        {next && roll.here && next.day === day ? (
-          <div className="card" style={{ padding: 14 }}>
-            <div style={{ fontWeight: 700 }}>{mealKindLabel(next.kind)}{next.menu ? `: ${next.menu}` : ""}</div>
-            <div className="small num" style={{ marginTop: 2 }}>
-              {next.receipts.length ? `${plural(next.receipts.length, "receipt")}, ${formatMoney(receiptsTotal(next))}` : "No receipts yet"}
-            </div>
-            {next.receipts.length > 0 && (
-              <button className="btn primary" style={{ width: "100%", marginTop: 10 }} onClick={() => go("close", next.id)}>Close out {next.kind}</button>
-            )}
-            <button type="button" className="link-btn" style={{ paddingLeft: 0 }} onClick={() => go("receipt", next.id)}>Add a receipt</button>
-          </div>
-        ) : !next ? (
-          <div className="card" style={{ padding: 14 }}>
-            <div style={{ fontWeight: 600 }}>Every meal is logged.</div>
-            <button className="btn primary" style={{ width: "100%", marginTop: 10 }}
-              onClick={() => updateShift((s) => ({ ...s, tour: startTour(s, today, newId("tour")) }))}>Start the next shift</button>
-          </div>
-        ) : (
-          <div className="small">Take roll call first.</div>
+        <div className="list">
+          {tour.meals.map((m) => <MealLine key={m.id} meal={m} shiftCookId={cook} isNext={m.id === next?.id} />)}
+        </div>
+        {next && next.receipts.length > 0 && (
+          <button className="btn primary" onClick={() => go("close", next.id)}>Close out day {next.day + 1} {next.kind}</button>
+        )}
+        {!next && (
+          <button className="btn primary" onClick={() => updateShift((s) => ({ ...s, tour: startTour(s, today, newId("tour")) }))}>Start the next shift</button>
         )}
         {dues.length > 0 && (
           <a className="quiet-link" href={href("settle")} style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
@@ -119,24 +101,35 @@ export function ControlPanel() {
         )}
       </section>
 
-      {later.length > 0 && (
-        <section aria-labelledby="later-h" className="stack" style={{ gap: 8 }}>
-          <h2 id="later-h" className="eyebrow" style={{ margin: 0 }}>Coming up</h2>
-          <div className="list">
-            {later.map((m) => (
-              <div className="row" key={m.id} style={{ padding: "6px 8px 6px 14px" }}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>Day {m.day + 1} {m.kind}</div>
-                  <div className="small">{formatDate(dayDate(tour, m.day), today)} · {cooks.get(m.id) ? memberName(shift, cooks.get(m.id)!) : "No cook yet"}</div>
-                </div>
-                <button type="button" className="link-btn" onClick={() => go("cook", m.id)}>Change</button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {shift.costMode === "set" && <ShiftAmounts />}
+    </div>
+  );
+}
+
+function MealLine({ meal, shiftCookId, isNext }: { meal: PlannedMeal; shiftCookId: string | null; isNext: boolean }) {
+  const { shift, today } = useStore();
+  const tour = shift.tour!;
+  const logged = meal.mealId ? shift.meals.find((x) => x.id === meal.mealId) : undefined;
+  const so = receiptsTotal(meal);
+  const other = meal.cook && meal.cook !== shiftCookId ? memberName(shift, meal.cook) : null;
+  const right = meal.status === "done" ? `${formatMoney(logged?.total ?? so)} logged` : meal.status === "skipped" ? "Skipped" : so ? formatMoney(so) : "";
+  return (
+    <div className="row" style={{ padding: "10px 14px", background: isNext ? "var(--green-tint)" : undefined, opacity: meal.status === "skipped" ? 0.55 : 1 }}>
+      <div style={{ minWidth: 0 }}>
+        {meal.status === "open" ? (
+          <button type="button" style={quiet} onClick={() => go("cook", meal.id)} aria-label={`Day ${meal.day + 1} ${meal.kind}. Change who cooks this meal`}>
+            <span style={{ fontWeight: 700 }}>Day {meal.day + 1} {mealKindLabel(meal.kind)}</span>
+          </button>
+        ) : (
+          <span style={{ fontWeight: 700 }}>Day {meal.day + 1} {mealKindLabel(meal.kind)}</span>
+        )}
+        <div className="small">
+          {formatDate(addDays(tour.start, meal.day), today)}
+          {other ? ` · ${other} cooking this one` : ""}
+          {meal.menu ? ` · ${meal.menu}` : ""}
+        </div>
+      </div>
+      <div className="small num" style={{ fontWeight: 600, textAlign: "right", flexShrink: 0, color: meal.status === "done" ? "var(--green-ink)" : undefined }}>{right}</div>
     </div>
   );
 }

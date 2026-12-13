@@ -83,9 +83,9 @@ export interface PlannedMeal {
   /** 0 for day 1, 1 for day 2. */
   day: number;
   kind: MealKind;
-  /** Picked cook, or null to follow the rotation. */
+  /** Someone else cooking just this meal, or null for the shift's cook. */
   cook: MemberId | null;
-  /** A rideout or someone's first day: cooks without touching the rotation. */
+  /** That one-meal cook is a guest (rideout, first day). */
   guestCook?: boolean;
   receipts: ShopperReceipt[];
   /** What's for chow, set by the cook so the crew can see it ahead of time. */
@@ -130,6 +130,14 @@ export interface TourDay {
 export interface Tour {
   id: string;
   start: CalendarDate;
+  /** One cook for the whole shift. Null until picked: the rotation suggests someone. */
+  cook: MemberId | null;
+  /** The treasurer confirmed the cook, or the cook tapped "I'm cooking". Unlocks menus and receipts. */
+  cookConfirmed: boolean;
+  /** A rideout or someone's first day cooking the shift: the rotation stays put. */
+  guestCook?: boolean;
+  /** The rotation already moved for this shift (it moves once, when the first meal is logged). */
+  rotated?: boolean;
   days: TourDay[];
   meals: PlannedMeal[];
 }

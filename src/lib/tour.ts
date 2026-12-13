@@ -1,4 +1,3 @@
-import { afterCooked } from "./rotation";
 import type { CalendarDate, Cents, Charge, MemberId, PlannedMeal, Shift, Tour, TourDay } from "./types";
 
 // A "tour" is one shift on duty: a 24 or a 48. It holds the roll call for each
@@ -15,7 +14,7 @@ export function startTour(shift: Shift, start: CalendarDate, id: string): Tour {
   const meals: PlannedMeal[] = shift.plan.flatMap((kinds, day) =>
     kinds.map((kind, i) => ({ id: `${id}_${day}_${i}`, day, kind, cook: null, receipts: [], status: "open" as const })),
   );
-  return { id, start, days, meals };
+  return { id, start, days, meals, cook: null, cookConfirmed: false };
 }
 
 export const dayDate = (tour: Tour, day: number): CalendarDate => addDays(tour.start, day);
@@ -31,22 +30,25 @@ export function peopleHere(shift: Shift, tour: Tour, day: number): MemberId[] {
 export const inRotation = (shift: Shift, id: MemberId) => shift.rotation.includes(id);
 
 /**
- * Who cooks each open meal. A picked cook wins. Otherwise it is the first person
- * in the rotation who is here that day. A regular who is off keeps their place at
- * the top, and a cover working for them is never asked. Earlier meals on the
- * shift move their cooks down first, so the whole shift reads in order.
+ * The shift's cook: the one picked, or else the first person in the rotation who
+ * is here on day 1. A regular who is off keeps their place at the top, and the
+ * cover working for them is never asked.
  */
+export function shiftCook(shift: Shift, tour: Tour): MemberId | null {
+  if (tour.cook) return tour.cook;
+  const here = new Set(peopleHere(shift, tour, 0));
+  return shift.rotation.find((id) => here.has(id)) ?? null;
+}
+
+/** Who cooks each meal: the shift's cook, unless someone else is down for that one meal. */
 export function resolveCooks(shift: Shift, tour: Tour): Map<string, MemberId | null> {
-  let rot = shift.rotation.slice();
-  const out = new Map<string, MemberId | null>();
-  for (const m of tour.meals) {
-    if (m.status !== "open") continue;
-    const here = new Set(peopleHere(shift, tour, m.day));
-    const cook = m.cook ?? rot.find((id) => here.has(id)) ?? null;
-    out.set(m.id, cook);
-    if (cook && !m.guestCook && rot.includes(cook)) rot = afterCooked(rot, cook);
-  }
-  return out;
+  const cook = shiftCook(shift, tour);
+  return new Map(tour.meals.map((m) => [m.id, m.cook ?? cook]));
+}
+
+/** Can this person add the menu and receipts as the cook? Only once the cook is confirmed. */
+export function isConfirmedCook(shift: Shift, tour: Tour, mealId: string, me: MemberId): boolean {
+  return tour.cookConfirmed && resolveCooks(shift, tour).get(mealId) === me;
 }
 
 /** The first meal that still needs something. */

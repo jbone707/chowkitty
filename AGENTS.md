@@ -51,6 +51,9 @@ Each shift at each station has its own kitty and one treasurer.
   trades) added by name, optionally covering for a regular. The cook is the first person in the
   rotation who is here; a regular who is off stays on top and their cover is never asked. A
   volunteer moves down; a guest cook (rideout, first day) or a cover never touches the rotation.
+  One cook for the whole shift (2026-12-13, James); the rotation moves once per shift. The
+  treasurer confirms the cook (or the cook taps "I'm cooking"); only then can the cook add menus
+  and receipts. Someone else can take one meal by tapping that meal; no big Change buttons.
   The cook is the shopper; anyone adds a "picked something up" receipt. The cook can add the menu;
   crew can heart past meals and ask that cook for one. The treasurer closes out each meal.
 - **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their

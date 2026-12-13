@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guestDues, kittySummary, perDay, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
-import { chargesForDay, resolveCooks, startTour } from "./tour";
+import { chargesForDay, isConfirmedCook, resolveCooks, shiftCook, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { cookCounts, yearWrapUp } from "./wrapup";
@@ -224,24 +224,28 @@ describe("this shift", () => {
     const t = startTour(base(), "2026-12-12", "t");
     expect(t.meals.map((m) => [m.day, m.kind])).toEqual([[0, "lunch"], [0, "dinner"], [1, "dinner"]]);
   });
-  it("cooks follow the rotation through the shift", () => {
+  it("one cook for the whole shift, from the rotation", () => {
     const s = base();
     const t = startTour(s, "2026-12-12", "t");
-    expect([...resolveCooks(s, t).values()]).toEqual(["a", "b", "c"]);
+    expect([...resolveCooks(s, t).values()]).toEqual(["a", "a", "a"]);
   });
   it("a regular who is off stays on top; their cover is never asked", () => {
     const s = base();
     const t = startTour(s, "2026-12-12", "t");
     t.days[0] = { here: ["b", "c"], covers: [{ id: "g", forId: "a" }] };
-    expect([...resolveCooks(s, t).values()]).toEqual(["b", "c", "a"]);
+    expect(shiftCook(s, t)).toBe("b");
   });
-  it("a volunteer or guest cook leaves the person whose turn it was on top", () => {
+  it("someone else can take one meal without changing the shift's cook", () => {
     const s = base();
     const t = startTour(s, "2026-12-12", "t");
-    t.meals[0].cook = "c";
-    t.meals[1].cook = "g";
-    t.meals[1].guestCook = true;
-    expect([...resolveCooks(s, t).values()]).toEqual(["c", "g", "a"]);
+    t.meals[1].cook = "c";
+    expect([...resolveCooks(s, t).values()]).toEqual(["a", "c", "a"]);
+  });
+  it("only a confirmed cook can add the menu and receipts", () => {
+    const s = base();
+    const t = startTour(s, "2026-12-12", "t");
+    expect(isConfirmedCook(s, t, t.meals[0].id, "a")).toBe(false);
+    expect(isConfirmedCook(s, { ...t, cookConfirmed: true }, t.meals[0].id, "a")).toBe(true);
   });
 });
 

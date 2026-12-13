@@ -1,58 +1,69 @@
 import { useState, type FormEvent } from "react";
 import { mealKindLabel } from "../lib/format";
 import { newId } from "../lib/ids";
-import { nextMeal, peopleHere, resolveCooks } from "../lib/tour";
+import { peopleHere, shiftCook } from "../lib/tour";
 import { focusMeal, go, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
-import type { MemberId, PlannedMeal } from "../lib/types";
+import type { MemberId, Shift } from "../lib/types";
 
-// Who's cooking this meal. Picking someone else never moves the person whose turn it was.
+// Pick the shift's cook (picking confirms it), or someone else for one meal.
+// The person whose turn it was stays on top of the rotation either way.
 export function CookPick() {
   const { shift, isTreasurer, updateShift } = useStore();
   usePageTitle("Who's Cooking");
   const tour = shift.tour;
-  const meal = tour && (tour.meals.find((m) => m.id === focusMeal() && m.status === "open") ?? nextMeal(tour));
+  const focus = focusMeal();
+  const meal = tour?.meals.find((m) => m.id === focus && m.status === "open");
   const [guest, setGuest] = useState("");
   const [err, setErr] = useState("");
 
-  if (!tour || !meal || !isTreasurer) {
+  if (!tour || !isTreasurer) {
     return (
       <div className="stack" style={{ gap: 16 }}>
         <h1>Who's Cooking</h1>
-        <div className="card" style={{ padding: 16 }}>{isTreasurer ? "There's no meal waiting for a cook." : "The treasurer sets who cooks."}</div>
+        <div className="card" style={{ padding: 16 }}>{isTreasurer ? "Start the shift first." : "The treasurer sets who cooks."}</div>
         <a className="btn" href={href("home")}>Back to the shift</a>
       </div>
     );
   }
 
-  const current = resolveCooks(shift, tour).get(meal.id) ?? null;
-  // What the rotation says if nobody is picked by hand.
-  const auto = resolveCooks(shift, { ...tour, meals: tour.meals.map((m) => (m.id === meal.id ? { ...m, cook: null, guestCook: false } : m)) }).get(meal.id) ?? null;
-  const here = peopleHere(shift, tour, meal.day);
-  const kind = meal.kind;
+  const sc = shiftCook(shift, tour);
+  const auto = shiftCook(shift, { ...tour, cook: null });
+  const day = meal?.day ?? 0;
+  const here = peopleHere(shift, tour, day);
+  const current = meal ? meal.cook ?? sc : sc;
 
-  function set(change: Partial<PlannedMeal>) {
-    updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, meals: s.tour.meals.map((m) => (m.id === meal!.id ? { ...m, ...change } : m)) } }));
+  function apply(change: (s: Shift) => Shift) {
+    updateShift(change);
     go("home");
   }
-  const pick = (id: MemberId) => set({ cook: id === auto ? null : id, guestCook: false });
+  const setShiftCook = (id: MemberId, guestCook = false) =>
+    apply((s) => ({ ...s, tour: s.tour && { ...s.tour, cook: id, cookConfirmed: true, guestCook } }));
+  const setMealCook = (id: MemberId | null, guestCook = false) =>
+    apply((s) => ({ ...s, tour: s.tour && { ...s.tour, meals: s.tour.meals.map((m) => (m.id === meal!.id ? { ...m, cook: id, guestCook } : m)) } }));
+  const pick = (id: MemberId) => (meal ? setMealCook(id === sc ? null : id) : setShiftCook(id));
 
   function addGuest(e: FormEvent) {
     e.preventDefault();
     if (!guest.trim()) return setErr("Enter their name, like Alex P.");
     const id = newId("guest");
     updateShift((s) => ({ ...s, guests: [...s.guests, { id, name: guest.trim(), role: "Guest cook" }] }));
-    set({ cook: id, guestCook: true });
+    if (meal) setMealCook(id, true);
+    else setShiftCook(id, true);
   }
+
+  const note = (id: MemberId) =>
+    meal ? (id === sc ? "Shift's cook" : "Just this meal")
+    : id === auto ? "Up next in the rotation" : !shift.rotation.includes(id) ? "Cover, doesn't count" : "Volunteer";
 
   return (
     <div className="stack-lg">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <h1>Who's Cooking {mealKindLabel(kind)}?</h1>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+        <h1>{meal ? `Who's Cooking Day ${meal.day + 1} ${mealKindLabel(meal.kind)}?` : "Who's Cooking This Shift?"}</h1>
         <a href={href("home")} className="link-btn muted" style={{ textDecoration: "none" }}>Cancel</a>
       </div>
       <p className="lede" style={{ margin: 0 }}>
-        The person whose turn it is stays on top if someone else cooks.
+        {meal ? "Pick someone for just this meal. Everything else stays with the shift's cook." : "Tap to pick and confirm. The person whose turn it was stays on top if someone else cooks."}
       </p>
 
       <div className="list">
@@ -60,7 +71,7 @@ export function CookPick() {
           <button type="button" key={id} className="row" onClick={() => pick(id)}
             style={{ padding: "12px 14px", width: "100%", textAlign: "left", background: current === id ? "var(--green-tint)" : "var(--card)", border: "none", borderBottom: "1px solid var(--line-soft)", font: "inherit", color: "inherit" }}>
             <span style={{ fontWeight: 600 }}>{memberName(shift, id)}</span>
-            <span className="small">{id === auto ? "Up next" : !shift.rotation.includes(id) ? "Cover, doesn't count" : "Volunteer"}{current === id ? " · picked" : ""}</span>
+            <span className="small">{note(id)}{current === id ? " · picked" : ""}</span>
           </button>
         ))}
       </div>
@@ -75,7 +86,11 @@ export function CookPick() {
         <div className="small">A guest cook doesn't move the rotation.</div>
       </form>
 
-      <button type="button" className="btn ghost" onClick={() => set({ status: "skipped" })}>No {kind} this time (training, call)</button>
+      {meal && (
+        <button type="button" className="link-btn muted" onClick={() => apply((s) => ({ ...s, tour: s.tour && { ...s.tour, meals: s.tour.meals.map((m) => (m.id === meal.id ? { ...m, status: "skipped" as const } : m)) } }))}>
+          No {meal.kind} this time (training, call)
+        </button>
+      )}
     </div>
   );
 }
