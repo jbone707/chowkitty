@@ -6,7 +6,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { normalizeReceipt } from "../src/lib/receiptNormalize";
+import { normalizeReceipt } from "../src/lib/receiptNormalize.js";
 
 const ReceiptSchema = z.object({
   store: z.string().describe("Store name as printed, with the store number if shown. Empty if not visible."),
