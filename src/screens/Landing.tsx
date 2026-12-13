@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
+import { usePageTitle } from "../lib/route";
+import { canVibrate, startPurr, type Purr } from "../lib/purr";
+
+// The chowkitty.com front page (James, 2026-12-13): what Chowkitty does, then one big
+// "Make this kitty purrrrr" button. Holding it purrs (the phone vibrates on Android; iPhone
+// Safari has no vibration, so the button and the cat shake on screen instead) and letting go
+// opens the sign-in screen. Signed-out visitors only; no contact section until James has one.
+
+const STEPS: { title: string; text: string; icon: ReactElement }[] = [
+  {
+    title: "Whose Turn to Cook",
+    text: "The rotation lives on everyone's phone, with how many times each person has cooked this year.",
+    icon: <PanIcon />,
+  },
+  {
+    title: "Snap the Receipt",
+    text: "Take a photo and Chowkitty reads the store, the items and the total. Or just type the total.",
+    icon: <ReceiptIcon />,
+  },
+  {
+    title: "Split It Fair",
+    text: "Costs split by who actually ate. Covers and guests pay the same day. Dues and the kitty are tracked for you.",
+    icon: <SplitIcon />,
+  },
+  {
+    title: "Pay With No Fees",
+    text: "Venmo, Cash App, PayPal or Zelle opens with the amount filled in. Tap \u201cI paid\u201d and the treasurer checks it off.",
+    icon: <PhoneIcon />,
+  },
+];
+
+export function Landing({ onEnter }: { onEnter: () => void }) {
+  usePageTitle("Meal Money for the Fire House");
+  return (
+    <div className="landing">
+      <header className="top landing-top">
+        <span className="brand">
+          <img src="./logo.svg" alt="" />
+          Chowkitty
+        </span>
+        <button type="button" className="link-btn" onClick={onEnter}>Sign in</button>
+      </header>
+      <main>
+        <section className="landing-hero">
+          <img className="landing-cat" src="./logo.svg" alt="Chowkitty's chubby orange cat eating from a bowl, surrounded by money" />
+          <h1>The Meal Kitty for Your Fire House</h1>
+          <p className="landing-lede">
+            Chowkitty keeps track of who cooked, who ate and who owes, so the shift eats well and nobody has to chase anybody for
+            grocery money.
+          </p>
+          <PurrButton onEnter={onEnter} />
+        </section>
+
+        <section className="landing-section" aria-labelledby="how">
+          <h2 id="how">How It Works</h2>
+          <ol className="landing-steps">
+            {STEPS.map((s) => (
+              <li key={s.title}>
+                <span className="landing-icon" aria-hidden="true">{s.icon}</span>
+                <div>
+                  <h3>{s.title}</h3>
+                  <p>{s.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="landing-section landing-facts" aria-labelledby="money">
+          <h2 id="money">Your Money Stays Yours</h2>
+          <p>
+            Chowkitty never holds money. It keeps the books for your shift and points each person to one payment, straight to whoever
+            is owed. Every shift at every station has its own kitty and its own treasurer, and nobody sees another shift's books.
+          </p>
+        </section>
+
+        <section className="landing-section landing-facts" aria-labelledby="who">
+          <h2 id="who">Made at the Fire House</h2>
+          <p>
+            Built by a firefighter for the way a real shift eats: roll call in the morning, one cook, three meals, covers and
+            rideouts coming and going. Starting with Santa Rosa Fire.
+          </p>
+        </section>
+
+        <section className="landing-end">
+          <p className="landing-lede">Hungry? Sign in or make an account. It's free.</p>
+          <PurrButton onEnter={onEnter} />
+        </section>
+      </main>
+      <footer className="landing-foot small">© {new Date().getFullYear()} Chowkitty</footer>
+    </div>
+  );
+}
+
+/** Purrs while held (vibration where the phone allows it, a shake everywhere), opens sign-in on release. */
+function PurrButton({ onEnter }: { onEnter: () => void }) {
+  const [purring, setPurring] = useState(false);
+  const purr = useRef<Purr | null>(null);
+
+  const stop = () => {
+    purr.current?.stop();
+    purr.current = null;
+    setPurring(false);
+  };
+  useEffect(() => stop, []);
+
+  const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    // Keep getting this finger's events even if it slides a little.
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    purr.current?.stop();
+    purr.current = startPurr();
+    setPurring(true);
+    document.documentElement.classList.add("purring");
+  };
+  const up = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!purr.current) return;
+    stop();
+    document.documentElement.classList.remove("purring");
+    // Let go over the button: in you go. Slid off first: changed your mind.
+    const r = e.currentTarget.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (inside) onEnter();
+  };
+  const cancel = () => {
+    stop();
+    document.documentElement.classList.remove("purring");
+  };
+
+  return (
+    <button
+      type="button"
+      className={"btn primary purr-btn" + (purring ? " is-purring" : "")}
+      onPointerDown={down}
+      onPointerUp={up}
+      onPointerCancel={cancel}
+      onContextMenu={(e) => e.preventDefault()}
+      // Keyboard and screen readers: no hold, a short purr and straight in.
+      onClick={(e) => {
+        if (e.detail !== 0) return;
+        if (canVibrate()) navigator.vibrate(120);
+        onEnter();
+      }}
+    >
+      <PawIcon />
+      <span>Make this kitty purrrrr</span>
+    </button>
+  );
+}
+
+function PawIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <g fill="currentColor">
+        <ellipse cx="12" cy="16" rx="5" ry="4.2" />
+        <ellipse cx="5.5" cy="10.5" rx="2.1" ry="2.6" />
+        <ellipse cx="9.5" cy="6.5" rx="2.1" ry="2.7" />
+        <ellipse cx="14.5" cy="6.5" rx="2.1" ry="2.7" />
+        <ellipse cx="18.5" cy="10.5" rx="2.1" ry="2.6" />
+      </g>
+    </svg>
+  );
+}
+
+const S = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+function PanIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" {...S}>
+      <path d="M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" />
+      <path d="M2 11h20" />
+      <path d="M9 3c0 1.5 1 1.5 1 3.5M14 3c0 1.5 1 1.5 1 3.5" />
+    </svg>
+  );
+}
+function ReceiptIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" {...S}>
+      <path d="M6 2h12v20l-3-2-3 2-3-2-3 2z" />
+      <path d="M9 7h6M9 11h6M9 15h3" />
+    </svg>
+  );
+}
+function SplitIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" {...S}>
+      <path d="M11 4a9 9 0 1 0 9 9h-9z" />
+      <path d="M14 1.5V10h8.5A8.5 8.5 0 0 0 14 1.5z" />
+    </svg>
+  );
+}
+function PhoneIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" {...S}>
+      <rect x="6" y="2" width="12" height="20" rx="2.5" />
+      <path d="M10 18h4" />
+      <path d="M12 7v6M10 8.5c0-1 1-1.5 2-1.5s2 .5 2 1.5-1 1.3-2 1.5-2 .5-2 1.5 1 1.5 2 1.5 2-.5 2-1.5" />
+    </svg>
+  );
+}

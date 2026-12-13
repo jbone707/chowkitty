@@ -128,3 +128,32 @@ h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 800; 
 .btn.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .or { display: flex; align-items: center; gap: 10px; color: var(--muted, #6b6b6b); font-size: 13px; }
 .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+/* Landing page (chowkitty.com, signed out). */
+.landing { max-width: 720px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; background: var(--ground); }
+.landing main { padding: 8px 20px 28px; display: flex; flex-direction: column; gap: 34px; }
+.landing-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding-top: 18px; }
+.landing-hero h1 { font-size: 32px; max-width: 14ch; }
+.landing-cat { width: 168px; height: 168px; transform-origin: 50% 90%; }
+.landing-lede { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted); max-width: 36ch; }
+.landing-section h2 { margin: 0 0 12px; font-family: var(--display); font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+.landing-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.landing-steps li { display: flex; gap: 14px; align-items: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.landing-steps h3 { margin: 2px 0 4px; font-size: 16px; font-weight: 700; }
+.landing-steps p, .landing-facts p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.landing-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--red-tint); color: var(--red); }
+.landing-end { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 8px 0 4px; }
+.landing-foot { text-align: center; padding: 16px 20px calc(20px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+@media (min-width: 640px) {
+  .landing-hero h1 { font-size: 40px; }
+  .landing-steps { grid-template-columns: 1fr 1fr; }
+}
+
+.purr-btn { width: 100%; max-width: 340px; height: 60px; font-size: 18px; border-radius: 16px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: transform 120ms ease, background 120ms ease; }
+.purr-btn.is-purring { background: var(--red-dark); animation: purr 90ms linear infinite; }
+.purring .landing-cat { animation: purr-cat 160ms ease-in-out infinite; }
+@keyframes purr { 0% { transform: translate(0, 0) scale(0.97); } 25% { transform: translate(-1.5px, 0.5px) scale(0.97); } 50% { transform: translate(1.5px, -0.5px) scale(0.97); } 75% { transform: translate(-1px, -0.5px) scale(0.97); } 100% { transform: translate(0, 0) scale(0.97); } }
+@keyframes purr-cat { 0%, 100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-3deg) scale(1.03, 0.98); } 75% { transform: rotate(3deg) scale(1.03, 0.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .purr-btn.is-purring, .purring .landing-cat { animation: none; }
+}

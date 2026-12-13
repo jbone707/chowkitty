@@ -6,6 +6,7 @@ import { CloudStoreProvider } from "./cloudStore";
 import { StoreProvider } from "./store";
 import type { MemberId, Shift } from "./types";
 import { Joining, NewPassword, SignIn, StartShift, Loading } from "../screens/SignIn";
+import { Landing } from "../screens/Landing";
 
 // Which books this phone shows (shared crew accounts, 2026-12-13):
 //  - no Supabase settings in this build: the sample stations, as in v1;
@@ -70,6 +71,16 @@ function takeJoinToken(): string | null {
     history.replaceState(history.state, "", clean.pathname + clean.search + clean.hash);
   }
   return q ?? readFlag(JOIN);
+}
+
+/** Go straight to sign-in, past the landing page. */
+function skipLanding(): boolean {
+  if (/^#signin$/.test(location.hash) || /(^|[#&])(access_token|error|type)=/.test(location.hash)) return true;
+  try {
+    return matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  } catch {
+    return false;
+  }
 }
 
 interface Open {
@@ -228,10 +239,29 @@ export function AccountRoot({ children }: { children: ReactNode }) {
     },
   };
 
+  // Signed-out visitors to the website see the landing page first (James, 2026-12-13); its
+  // purr button opens sign-in as #signin, so Back returns to it. Invite links, sign-in returns
+  // and the installed Home Screen app go straight to sign-in.
+  const [signingIn, setSigningIn] = useState(skipLanding);
+  useEffect(() => {
+    const on = () => setSigningIn(skipLanding());
+    window.addEventListener("popstate", on);
+    window.addEventListener("hashchange", on);
+    return () => {
+      window.removeEventListener("popstate", on);
+      window.removeEventListener("hashchange", on);
+    };
+  }, []);
+  const enter = () => {
+    history.pushState(history.state, "", location.pathname + location.search + "#signin");
+    setSigningIn(true);
+    window.scrollTo(0, 0);
+  };
+
   let body: ReactNode;
   if (sample) body = <StoreProvider>{children}</StoreProvider>;
   else if (session === undefined) body = <Loading />;
-  else if (!session) body = <SignIn join={join} />;
+  else if (!session) body = join || signingIn ? <SignIn join={join} /> : <Landing onEnter={enter} />;
   else if (recovering) body = <NewPassword onDone={() => setRecovering(false)} />;
   else if (shifts === null || (join && !problem)) body = <Joining />;
   else if (!shifts.length) body = <StartShift problem={problem} welcome={welcome} onCreated={(id) => { writeFlag(LAST, id); setPick(id); void loadShifts(); }} />;
