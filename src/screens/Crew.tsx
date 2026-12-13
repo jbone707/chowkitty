@@ -159,7 +159,7 @@ export function Crew({ part }: { part: "people" | "preview" }) {
   return (
     <div className="stack" style={{ gap: 20 }}>
       <div>
-        <h1>Preview tools</h1>
+        <h1>Preview Tools</h1>
         <p className="lede">Only for trying out the app before crew accounts.</p>
       </div>
       <div>
