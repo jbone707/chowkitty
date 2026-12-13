@@ -235,9 +235,36 @@ export function NewPassword({ onDone, inFrame = true }: { onDone: () => void; in
   return inFrame ? <Frame>{body}</Frame> : <div className="stack-lg">{body}</div>;
 }
 
-/** Signed in but on no shift yet: start one as its treasurer. */
+/** Signed in but on no shift yet: find your shift and join it, or start its kitty. */
 export function StartShift({ problem, welcome = false, onCreated }: { problem: string; welcome?: boolean; onCreated: (id: string) => void }) {
   const { email, signOut, trySample } = useAccount();
+  usePageTitle("Find Your Shift");
+  return (
+    <Frame>
+      <div>
+        <h1>Find Your Shift</h1>
+        <p className="lede">Pick where you work. If your shift already has a kitty you join it; if not, you start it.</p>
+      </div>
+      {problem && <div className="error" role="alert">{problem}</div>}
+      {welcome && (
+        <div className="card" style={{ padding: 16 }} role="status">You're signed up. Now pick your station and shift.</div>
+      )}
+      <ShiftPicker onDone={onCreated} />
+      <div className="stack" style={{ gap: 4 }}>
+        <div className="small">Signed in as {email}.</div>
+        <button type="button" className="btn ghost" onClick={trySample}>Try the sample station</button>
+        <button type="button" className="link-btn" onClick={() => void signOut()}>Sign out</button>
+      </div>
+    </Frame>
+  );
+}
+
+/**
+ * Department, station, shift and your name (James, 2026-12-13: no invite needed; people join
+ * the shift they pick, and can move to another station or shift later). Joins the kitty if
+ * there is one, or starts it with you as treasurer.
+ */
+export function ShiftPicker({ onDone, skip = [] }: { onDone: (id: string) => void; skip?: string[] }) {
   const [depts, setDepts] = useState<{ id: string; name: string }[] | null>(null);
   const [dept, setDept] = useState("");
   const [station, setStation] = useState("");
@@ -248,9 +275,8 @@ export function StartShift({ problem, welcome = false, onCreated }: { problem: s
   // Picked from the department's list, never typed (James, 2026-12-13), so a department recap
   // later lines up. The database holds the list and refuses anything else.
   const [options, setOptions] = useState<{ stations: string[]; shifts: string[] } | null>(null);
-  usePageTitle("Start Your Shift");
+  const [taken, setTaken] = useState<Set<string>>(new Set());
 
-  // First the department (James, 2026-12-13: Santa Rosa Fire is the first), then its stations.
   useEffect(() => {
     api.departmentOptions()
       .then((d) => {
@@ -266,72 +292,77 @@ export function StartShift({ problem, welcome = false, onCreated }: { problem: s
     setName("");
     if (!dept) return;
     api.startOptions(dept).then(setOptions).catch((x) => setErr(api.friendly(x)));
+    api.kittiesIn(dept).then(setTaken).catch(() => setTaken(new Set()));
   }, [dept]);
 
-  async function create(e: FormEvent) {
+  const exists = !!station && !!name && taken.has(`${station}|${name}`);
+  const already = skip.includes(`${station}|${name}`);
+
+  async function go(e: FormEvent) {
     e.preventDefault();
     if (!dept) return setErr("Pick your department.");
     if (!station) return setErr("Pick your station.");
     if (!name) return setErr("Pick your shift.");
     if (!me.trim()) return setErr("Enter your name the way the crew knows it, like Mike R.");
+    if (already) return setErr(`You're already on ${station} ${name}.`);
     setErr("");
     setBusy(true);
     try {
-      onCreated(await api.createShift(blankShift(station, name, me, undefined, dept)));
+      if (exists) onDone(await api.joinShift(dept, station, name, me.trim()));
+      else onDone(await api.createShift(blankShift(station, name, me, undefined, dept)));
     } catch (x) {
-      setErr(api.friendly(x));
+      // Someone else started it a moment ago: join it instead.
+      if ((x as { code?: string }).code === "23505") {
+        try {
+          onDone(await api.joinShift(dept, station, name, me.trim()));
+          return;
+        } catch (y) {
+          setErr(api.friendly(y));
+        }
+      } else setErr(api.friendly(x));
       setBusy(false);
     }
   }
 
   return (
-    <Frame>
-      <div>
-        <h1>Start Your Shift</h1>
-        <p className="lede">You'll be the treasurer. Then add your crew and send each of them an invite link.</p>
+    <form className="card form-card" onSubmit={go} noValidate>
+      <div className="field">
+        <label htmlFor="dept">Department</label>
+        <select id="dept" className="input" value={dept} onChange={(e) => setDept(e.target.value)} disabled={!depts}>
+          <option value="">{depts ? "Pick your department" : "Loading..."}</option>
+          {depts?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
       </div>
-      {problem && <div className="error" role="alert">{problem}</div>}
-      {welcome && (
-        <div className="card" style={{ padding: 16 }} role="status">
-          You're signed up. Treasurers can find you by name now. When your own shift's treasurer sends you an invite link, open it to see your crew's books. Or, if you run your shift's kitty, start it below.
+      <div className="field">
+        <label htmlFor="st">Station</label>
+        <select id="st" className="input" value={station} onChange={(e) => setStation(e.target.value)} disabled={!options}>
+          <option value="">{options ? "Pick your station" : dept ? "Loading..." : "Pick your department first"}</option>
+          {options?.stations.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend className="label" style={{ marginBottom: 6 }}>Shift</legend>
+        <div className="seg">
+          {options?.shifts.map((s) => (
+            <button key={s} type="button" aria-pressed={name === s} onClick={() => setName(s)}>{s}</button>
+          ))}
+        </div>
+      </fieldset>
+      <div className="field">
+        <label htmlFor="me">Your name</label>
+        <input id="me" className="input" value={me} onChange={(e) => setMe(e.target.value)} autoComplete="name" />
+      </div>
+      {station && name && !already && (
+        <div className="small">
+          {exists
+            ? `${station} ${name} already has a kitty. You'll join its crew.`
+            : `${station} ${name} has no kitty yet. You'll start it and be its treasurer until you hand the job to someone (Settings, then Crew).`}
         </div>
       )}
-      <div className="small">Got an invite link from your treasurer? Open it on this phone to join your crew instead.</div>
-      <form className="card form-card" onSubmit={create} noValidate>
-        <div className="field">
-          <label htmlFor="dept">Department</label>
-          <select id="dept" className="input" value={dept} onChange={(e) => setDept(e.target.value)} disabled={!depts}>
-            <option value="">{depts ? "Pick your department" : "Loading..."}</option>
-            {depts?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="st">Station</label>
-          <select id="st" className="input" value={station} onChange={(e) => setStation(e.target.value)} disabled={!options}>
-            <option value="">{options ? "Pick your station" : dept ? "Loading..." : "Pick your department first"}</option>
-            {options?.stations.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="label" style={{ marginBottom: 6 }}>Shift</legend>
-          <div className="seg">
-            {options?.shifts.map((s) => (
-              <button key={s} type="button" aria-pressed={name === s} onClick={() => setName(s)}>{s}</button>
-            ))}
-          </div>
-        </fieldset>
-        <div className="field">
-          <label htmlFor="me">Your name</label>
-          <input id="me" className="input" value={me} onChange={(e) => setMe(e.target.value)} autoComplete="name" />
-        </div>
-        {err && <div className="error" role="alert">{err}</div>}
-        <button type="submit" className="btn primary" disabled={busy}>{busy ? "Starting..." : "Start the shift"}</button>
-      </form>
-      <div className="stack" style={{ gap: 4 }}>
-        <div className="small">Signed in as {email}.</div>
-        <button type="button" className="btn ghost" onClick={trySample}>Try the sample station</button>
-        <button type="button" className="link-btn" onClick={() => void signOut()}>Sign out</button>
-      </div>
-    </Frame>
+      {err && <div className="error" role="alert">{err}</div>}
+      <button type="submit" className="btn primary" disabled={busy}>
+        {busy ? "One moment..." : station && name ? (exists ? `Join ${station} ${name}` : `Start ${station} ${name}`) : "Continue"}
+      </button>
+    </form>
   );
 }

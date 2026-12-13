@@ -309,3 +309,25 @@ export async function shareLink(link: string, text: string): Promise<"shared" | 
     throw new Error("Couldn't copy. Press and hold the link to copy it.");
   }
 }
+
+// ------------------------------------------------------------------ joining and leaving (0005)
+
+/** Stations and shifts in the department that already have a kitty, as "Station 5|A Shift". */
+export async function kittiesIn(department: string): Promise<Set<string>> {
+  const { data, error } = await need().rpc("kitties_in", { p_department: department });
+  if (error) throw error;
+  return new Set(((data as { station: string; shift: string }[] | null) ?? []).map((k) => `${k.station}|${k.shift}`));
+}
+
+/** Join a shift's kitty as crew, no invite needed (James, 2026-12-13). */
+export async function joinShift(department: string, station: string, shift: string, name: string): Promise<string> {
+  const { data, error } = await need().rpc("join_shift", { p_department: department, p_station: station, p_shift: shift, p_name: name });
+  if (error) throw error;
+  return data as string;
+}
+
+/** Leave a shift (moving to another one). The main treasurer hands the job over first. */
+export async function leaveShift(shiftId: string): Promise<void> {
+  const { error } = await need().rpc("leave_shift", { p_shift: shiftId });
+  if (error) throw error;
+}

@@ -238,6 +238,44 @@ select t.as_user('x');
 select set_config('t.d', public.create_shift('{"departmentId": "main", "station": "Station 2", "name": "A Shift", "treasurerId": "q", "members": [{"id": "q", "name": "Quinn"}]}'::jsonb)::text, false);
 reset role;
 select t.ok((select department_id = 'main' from public.shifts where id = current_setting('t.d')::uuid), 'a new kitty lands in the department picked');
+-- joining without an invite, leaving, handing over the treasurer job (0005)
+set role authenticated;
+select t.as_user('cA');
+select t.ok((select count(*) from public.kitties_in('main') where station = 'Station 2' and shift = 'A Shift') = 1, 'the picker knows Station 2 A Shift has a kitty');
+select t.refused($$select public.join_shift('main', 'Station 9', 'A Shift', 'Cal B.')$$, 'P0002', 'joining a shift with no kitty says so');
+select t.refused($$select public.join_shift('main', 'Station 2', 'A Shift', '')$$, '22023', 'joining needs a name');
+select t.ok(public.join_shift('main', 'Station 2', 'A Shift', 'Cal B.') = current_setting('t.d')::uuid, 'someone signed in joins a kitty without an invite');
+select t.ok((select count(*) from public.shifts where id = current_setting('t.d')::uuid) = 1, 'they can read its books right away');
+reset role;
+select t.ok((select (s.doc -> 'rotation') @> to_jsonb(sm.member_id) and jsonb_array_length(s.doc -> 'members') = 2
+  from public.shifts s join public.shift_members sm on sm.shift_id = s.id and sm.user_id = '00000000-0000-0000-0000-00000000000c'
+  where s.id = current_setting('t.d')::uuid), 'they are on the crew list and in the cook rotation');
+set role authenticated;
+select t.as_user('cA');
+select t.ok(public.join_shift('main', 'Station 2', 'A Shift', 'Cal B.') = current_setting('t.d')::uuid, 'joining twice changes nothing');
+reset role;
+select t.ok((select jsonb_array_length(doc -> 'members') = 2 from public.shifts where id = current_setting('t.d')::uuid), 'joining twice does not add them twice');
+set role authenticated;
+select t.as_user('x');
+select t.ok(t.save(current_setting('t.d')::uuid, $$jsonb_set($1, '{members}', ($1 -> 'members') || '[{"id":"pre","name":"Pat Q."}]')$$) > 0, 'treasurer adds Pat to the crew list');
+select t.as_user('coA');
+select public.join_shift('main', 'Station 2', 'A Shift', '  pat q. ');
+reset role;
+select t.ok((select member_id = 'pre' from public.shift_members where shift_id = current_setting('t.d')::uuid and user_id = '00000000-0000-0000-0000-0000000000c0'), 'joining with a name already on the crew list claims it');
+set role authenticated;
+select t.as_user('x');
+select t.refused(format('select public.leave_shift(%L)', current_setting('t.d')), '22023', 'the treasurer must hand over the job before leaving');
+select t.ok(t.save(current_setting('t.d')::uuid, $$jsonb_set($1, '{treasurerId}', '"pre"')$$) > 0, 'the treasurer hands the job to Pat');
+select t.as_user('coA');
+select t.ok(t.save(current_setting('t.d')::uuid, $$jsonb_set($1, '{settlements}', '[]')$$) > 0, 'Pat can now do treasurer things');
+select t.as_user('x');
+select t.refused(format('select t.save(%L, %L)', current_setting('t.d'), $$jsonb_set($1, '{settlements}', '[{"id":"z","from":"q","to":"pre","amount":1}]')$$), '42501', 'the old treasurer is crew now');
+select public.leave_shift(current_setting('t.d')::uuid);
+select t.ok((select count(*) from public.shifts where id = current_setting('t.d')::uuid) = 0, 'after leaving they no longer see the books');
+set role anon;
+select t.as_user('');
+select t.refused($$select public.join_shift('main', 'Station 2', 'A Shift', 'Zed')$$, '42501', 'signed-out phones cannot join');
+reset role;
 select t.refused($$update public.shifts set station = 'Stn 7' where station = 'Station 7'$$, '23514', 'the table itself refuses a station not named Station N');
 select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 5, 'all five ledger rows recorded with a hash');
 \echo 'all database checks passed'
