@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactElement } from "react";
-import { CrewIcon, HomeIcon, SettleIcon } from "./components/icons";
+import { HomeIcon, MeIcon, MoreIcon, SettleIcon } from "./components/icons";
 import { href, useRoute, type Route } from "./lib/route";
 import { useStore } from "./lib/store";
 import { Home } from "./screens/Home";
+import { ControlPanel } from "./screens/ControlPanel";
 import { AddReceipt } from "./screens/AddReceipt";
 import { CloseOut } from "./screens/CloseOut";
 import { CookPick } from "./screens/CookPick";
@@ -16,13 +17,14 @@ import { WrapUp } from "./screens/WrapUp";
 
 const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Route[] }[] = [
   { route: "home", label: "This Shift", icon: HomeIcon, also: ["here", "cook", "receipt", "close"] },
+  { route: "me", label: "Me", icon: MeIcon },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
-  { route: "more", label: "More", icon: CrewIcon, also: ["kitty", "crew", "settings", "wrap-up"] },
+  { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up"] },
 ];
 
 export function App() {
   const route = useRoute();
-  const { shift } = useStore();
+  const { shift, isTreasurer } = useStore();
   // Lives here, above the screens, so it survives the screen change after a save.
   const [toast, setToast] = useState("");
 
@@ -42,8 +44,9 @@ export function App() {
         <div className="pill">{shift.station} · {shift.name}</div>
       </header>
       <main>
-        {toast && route === "home" && <div role="status" className="toast" style={{ marginBottom: 14 }}>{toast}</div>}
-        {route === "home" && <Home />}
+        {toast && (route === "home" || route === "me") && <div role="status" className="toast" style={{ marginBottom: 14 }}>{toast}</div>}
+        {route === "home" && (isTreasurer ? <ControlPanel /> : <Home />)}
+        {route === "me" && <Home />}
         {route === "here" && <RollCall />}
         {route === "cook" && <CookPick />}
         {route === "close" && <CloseOut onSaved={setToast} />}
@@ -55,13 +58,14 @@ export function App() {
         {route === "crew" && <Crew />}
         {route === "wrap-up" && <WrapUp />}
       </main>
-      <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
-        {TABS.map((t) => {
+      <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${isTreasurer ? 4 : 3}, minmax(0, 1fr))` }}>
+        {TABS.filter((t) => t.route !== "me" || isTreasurer).map((t) => {
+          const label = t.route === "home" && isTreasurer ? "Run Shift" : t.label;
           const on = route === t.route || (t.also ?? []).includes(route);
           return (
             <a key={t.route} href={href(t.route)} aria-current={on ? "page" : undefined}>
               <t.icon />
-              {t.label}
+              {label}
             </a>
           );
         })}

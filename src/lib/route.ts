@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 // Plain #name routes: claude.ai previews only pass a bare #name through.
 // A screen about one meal reads that meal's id from focusMeal().
 
-export type Route = "home" | "here" | "cook" | "receipt" | "close" | "settle" | "more" | "kitty" | "crew" | "settings" | "wrap-up";
+export type Route = "home" | "me" | "here" | "cook" | "receipt" | "close" | "settle" | "more" | "kitty" | "crew" | "settings" | "wrap-up";
 
-const ROUTES: Route[] = ["home", "here", "cook", "receipt", "close", "settle", "more", "kitty", "crew", "settings", "wrap-up"];
+const ROUTES: Route[] = ["home", "me", "here", "cook", "receipt", "close", "settle", "more", "kitty", "crew", "settings", "wrap-up"];
 
 export function href(route: Route): string {
   return route === "home" ? "#" : "#" + route;

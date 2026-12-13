@@ -9,9 +9,11 @@ import { memberName, useStore } from "../lib/store";
 import type { Meal, PlannedMeal } from "../lib/types";
 
 // This Shift: the shift's meals in order. The next one sits on top with its one next step.
+// "Me": the personal view everyone gets, treasurer included. Running the shift lives in ControlPanel.
 export function Home() {
-  const { shift, data, today, isTreasurer, updateShift } = useStore();
-  usePageTitle("This Shift");
+  const { shift, data, today, updateShift } = useStore();
+  const isTreasurer = false;
+  usePageTitle("Me");
   const tour = shift.tour;
   const me = data.meId;
   const mine = netBalances(shift).get(me) ?? 0;
@@ -109,8 +111,6 @@ export function Home() {
       })}
       {peopleHere(shift, tour, day).length === 0 && <div className="small">Nobody is checked in yet.</div>}
 
-      {isTreasurer && shift.costMode === "set" && <ShiftAmounts />}
-
       <More label="Past meals">
         <div className="small" style={{ marginBottom: 6 }}>Tap the heart on meals you liked. Next time that person cooks, you can ask for it.</div>
         <div className="list">
@@ -130,7 +130,7 @@ export function Home() {
 }
 
 /** Set amount: what each person owes for this shift. The treasurer can change any one. */
-function ShiftAmounts() {
+export function ShiftAmounts() {
   const { shift, updateShift } = useStore();
   const tour = shift.tour!;
   const [editing, setEditing] = useState<string | null>(null);
@@ -231,7 +231,8 @@ function MealRow({ meal, cook, isNext }: { meal: PlannedMeal; cook: string | nul
 
 /** The next meal: what it is, who's cooking, and the one thing to do next. */
 function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
-  const { shift, data, isTreasurer, updateShift } = useStore();
+  const { shift, data, updateShift } = useStore();
+  const isTreasurer = false;
   const me = data.meId;
   const isCook = cook === me;
   const kind = meal.kind;
