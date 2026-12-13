@@ -15,6 +15,7 @@ Parked: Stripe, chowkitty.com hookup (v2).
 2. [~] Receipt reading with Claude: built and unit tested; needs the key in Vercel and one real receipt.
 3. [ ] Deploy: Vercel project on this repo, `ANTHROPIC_API_KEY` set, staging and production URLs.
 4. [~] Shared crew accounts: sign-in, one shift's books shared across phones, invite link.
-   2026-12-13: Supabase project made, 0001 applied and checked, app built (PR from
+   2026-12-13: Supabase project made, 0001 and 0002 applied and checked, app built; James signed
+   in on the preview and runs Station 5 A Shift as treasurer (PR from
    `claude/project-thread-n9idl3`). Left: two-phone walk on the preview; Resend on chowkitty.com
    so invites reach people outside the Supabase team.
