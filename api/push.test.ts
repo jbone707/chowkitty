@@ -28,6 +28,9 @@ describe("buildPush", () => {
     expect(buildPush(doc, "co", { kind: "nudge", memberIds: ["c"] }, "2026-12-13")).toHaveProperty("refused");
     expect(buildPush(doc, "co", { kind: "nudge", memberIds: ["c"] }, "2026-11-30")).toMatchObject({ to: ["c"] });
   });
+  it("anyone on the shift can send a test, only to their own phones", () => {
+    expect(buildPush(doc, "c", { kind: "test", memberIds: ["t"] }, "2026-12-13")).toMatchObject({ to: ["c"], message: { title: "Chowkitty test" } });
+  });
   it("reminders go only to people on this shift, never to the sender", () => {
     const p = buildPush(doc, "t", { kind: "owe", memberIds: ["c", "g", "zz", "t", "c"] }, "2026-12-13");
     expect(p).toMatchObject({ to: ["c", "g"], message: { title: "C Shift totals are in" } });

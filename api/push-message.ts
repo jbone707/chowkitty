@@ -1,8 +1,8 @@
 // Which pay reminder goes to whom, worked out from the shift's own books. Pure, so it can be
 // tested without a server. The sender (push.ts) never takes message text from the phone: a
-// phone can only ask for one of these three kinds, and the books decide the words.
+// phone can only ask for one of these kinds, and the books decide the words.
 
-export type PushKind = "owe" | "claim" | "nudge";
+export type PushKind = "owe" | "claim" | "nudge" | "test";
 
 export interface PushRequest {
   kind: PushKind;
@@ -60,6 +60,13 @@ export function buildPush(doc: Doc, me: string, req: PushRequest, today: string)
         url: "/#pay",
         actions: [{ action: "open", title: "Check it" }],
       },
+    };
+  }
+  if (req.kind === "test") {
+    // Anyone on the shift: a test to their own phones only, so one person can check push alone.
+    return {
+      to: [me],
+      message: { title: "Chowkitty test", body: "Pay reminders work on this phone. Tap to open Chowkitty.", url: "/#payapps", actions: [] },
     };
   }
   if (!runsBooks(doc, me, today)) return { refused: "Only the treasurer can send pay reminders." };

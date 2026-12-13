@@ -16,6 +16,7 @@ export function MoreMenu() {
     { route: "kitty", label: "Kitty", show: seesKitty && !isTreasurer },
 
     { route: "wrap-up", label: `${yearOf(today)} Wrap-Up`, show: true },
+    { route: "payapps", label: "How You Get Paid and Reminders", show: true },
     { route: "settings", label: "Settings", show: isTreasurer },
     // Preview-only: view as someone else, switch sample station (James, 2026-12-13).
     // Only on the sample stations: a shared shift is the real thing.
