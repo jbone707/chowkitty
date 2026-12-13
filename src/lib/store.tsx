@@ -21,8 +21,6 @@ export function repair(data: AppData): AppData {
       if (!Array.isArray(s[k])) (s as unknown as Record<string, unknown>)[k] = [];
     }
     if (!Array.isArray(s.plan) || !s.plan.length) s.plan = base.plan;
-    // "The kitty pays for meals" is no longer a choice in Settings (James, 2026-12-13).
-    if (s.settleMode === "kitty") s.settleMode = "tab";
     if (!Array.isArray(raw.pastTours)) {
       // Older save: borrow the demo's past shifts only if their meals are in this save.
       const past = (base.pastTours ?? []).filter((t) => t.meals.every((pm) => !pm.mealId || s.meals.some((m) => m.id === pm.mealId)));

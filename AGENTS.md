@@ -146,4 +146,3 @@ wrap-up. Say "pays them back", not "reimburse", on screen.
 - Covers pay per meal they're here for (coverPrice / coverMeals): $20 on a two-meal day, $30 on a three-meal day. Empty meals = old whole-shift amount.
 - Covers pay the cook; once paid, the cook owes that cash to the kitty ("Includes $X from covers to turn in").
 - Two sample stations: More > Crew > Saved on this phone > Sample station (Split the receipts / $50 a shift).
-- Settings (James, 2026-12-13): "The kitty pays for meals" settle-up choice removed; old saves with it become Running tab.
