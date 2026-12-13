@@ -366,6 +366,7 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
 function CookOrder() {
   const { shift, data, today } = useStore();
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const me = data.meId;
   const t = shift.tour;
   const rotation = rotationView(shift);
@@ -393,14 +394,34 @@ function CookOrder() {
       </button>
       {open && (
         <div className="list">
-          {rotation.map((id, i) => (
-            <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start", ...(id === me ? { background: "var(--gold-tint)" } : {}) }}>
-              <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
-              <div style={{ flex: 1, fontWeight: id === me ? 700 : 500 }}>{memberName(shift, id)}{id === me ? " (you)" : ""}</div>
-              <div className="small num" style={{ marginRight: 8 }}>{counts.get(id) ?? 0} cooked</div>
-              {cooking.includes(id) ? <span className="badge">Cooking</span> : id === waiting[0] ? <span className="badge">Up next</span> : null}
-            </div>
-          ))}
+          {rotation.map((id, i) => {
+            // Tap a name to see what they cooked before (James, 2026-12-13), newest first, with hearts.
+            const past = picked === id ? shift.meals.filter((m) => m.cook === id && !m.vendored).sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0)).slice(0, 12) : [];
+            return (
+              <div key={id} style={i ? { borderTop: "1px solid var(--line-soft)" } : undefined}>
+                <button type="button" className="row" aria-expanded={picked === id} onClick={() => setPicked(picked === id ? null : id)}
+                  style={{ width: "100%", padding: "10px 14px", justifyContent: "flex-start", border: "none", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", background: id === me ? "var(--gold-tint)" : "transparent" }}>
+                  <span className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</span>
+                  <span style={{ flex: 1, fontWeight: id === me ? 700 : 500 }}>{memberName(shift, id)}{id === me ? " (you)" : ""}</span>
+                  <span className="small num" style={{ marginRight: 8 }}>{counts.get(id) ?? 0} cooked</span>
+                  {cooking.includes(id) ? <span className="badge">Cooking</span> : id === waiting[0] ? <span className="badge">Up next</span> : null}
+                </button>
+                {picked === id && (
+                  <div style={{ padding: "0 8px 8px 34px" }} aria-label={`Meals by ${memberName(shift, id)}`}>
+                    {past.length ? past.map((m) => (
+                      <div key={m.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, borderTop: "1px solid var(--line-soft)", padding: "2px 0" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600 }}>{m.title}</div>
+                          <div className="small">{formatDate(m.date, today)}</div>
+                        </div>
+                        <Heart meal={m} />
+                      </div>
+                    )) : <div className="small" style={{ padding: "6px 0" }}>No meals cooked yet.</div>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
