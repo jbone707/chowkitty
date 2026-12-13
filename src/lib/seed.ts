@@ -108,7 +108,6 @@ export function demoData(today: CalendarDate): AppData {
     monthlyDues: 2000,
     reimburse: "kitty",
     crewSeesKitty: false,
-    crewSeesRotation: false,
     roundUp: false,
     openingBalance: 61240,
     members: CREW,

@@ -12,7 +12,27 @@ import type { Meal, MemberId, Payer, Receipt } from "../lib/types";
 
 type Scan = { state: "none" } | { state: "reading" } | { state: "done"; receipt: Receipt } | { state: "failed"; message: string };
 
+// Only the treasurer and active co-treasurers log meals, so crew can't change the books by accident.
 export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
+  const { isTreasurer, shift } = useStore();
+  if (!isTreasurer) return <TreasurerOnly treasurer={memberName(shift, shift.treasurerId)} />;
+  return <LogMealForm onSaved={onSaved} />;
+}
+
+function TreasurerOnly({ treasurer }: { treasurer: string }) {
+  usePageTitle("Log a Meal");
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <h1>Log a Meal</h1>
+      <div className="card" style={{ padding: 16 }}>
+        Only the treasurer logs meals. If you bought groceries, give the receipt to {treasurer} and they'll add it.
+      </div>
+      <a className="btn" href={href("home")}>Back to the shift</a>
+    </div>
+  );
+}
+
+function LogMealForm({ onSaved }: { onSaved: (msg: string) => void }) {
   const { shift, data, today, updateShift } = useStore();
   usePageTitle("Log a Meal");
   const everyone = shift.members.map((m) => m.id);

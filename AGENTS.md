@@ -35,11 +35,17 @@ Each shift at each station has its own kitty and one treasurer.
 - **One question per screen, detail behind a tap** (2026-12-12, James: first preview was "way too much
   info, overwhelming"). Each screen leads with one answer and one main button; lists, history and
   settings sit behind `More` toggles.
-- **Two views: treasurer and crew** (2026-12-12, James). Crew see what they owe, who cooks next, Log a
-  Meal and their own paybacks. The treasurer also gets the Kitty tab, dues, spending, settings, adding
-  crew and other shifts. The treasurer decides whether crew can see the kitty balance (`crewSeesKitty`,
-  default off). Likewise `crewSeesRotation` (default off): when on, crew can open the whole cook
-  rotation from "Cooking next shift"; when off they see only who is next. Until accounts exist, Crew > "Try the other view" switches which person this phone is.
+- **Two views: treasurer and crew** (2026-12-12, James). Crew see what they owe, who cooks next and
+  their own paybacks. The treasurer also gets the Kitty tab, dues, spending, settings and adding
+  crew. The treasurer decides whether crew can see the kitty balance (`crewSeesKitty`, default off).
+  Until accounts exist, Crew > "Try another view" switches which person this phone is.
+- **Only treasurers log meals** (2026-12-13, James: "so people dont randomly just mess with it").
+  Log a Meal (and any future edit or delete of meals) is for the treasurer and active co-treasurers.
+  Crew get no Log a Meal button; their main button is "Pay back $X" when they owe. `#log` shows
+  crew a short "Only the treasurer logs meals" page.
+- **Everyone sees the full cook rotation** (2026-12-13, James: "crew needs to see the full cooking
+  rotation too"). Read-only for crew, with times cooked. The old `crewSeesRotation` setting is gone;
+  only treasurers can Skip or Make next.
 - **Cook rotation** (2026-12-12, James). The treasurer can pick anyone out of order (Make next);
   logging a meal moves only that cook to the bottom. Each name shows times cooked this year.
   A **vendored** meal (bought at a restaurant) is nobody's turn and leaves the rotation alone.

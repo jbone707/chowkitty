@@ -106,7 +106,6 @@ export interface Shift {
   /** Treasurer's choice: can regular crew see the kitty balance? */
   crewSeesKitty: boolean;
   /** Treasurer's choice: can regular crew see the whole cook rotation, or only who is next? */
-  crewSeesRotation: boolean;
   /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */
   roundUp: boolean;
   /** Kitty balance before anything recorded here. */

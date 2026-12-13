@@ -9,7 +9,7 @@ import { memberName, useStore } from "../lib/store";
 
 // The Shift screen answers one question: what do I need to do today?
 export function Home() {
-  const { shift, data, today, isTreasurer, seesKitty, seesRotation, updateShift } = useStore();
+  const { shift, data, today, isTreasurer, seesKitty, updateShift } = useStore();
   const [showRotation, setShowRotation] = useState(false);
   const cooked = cookCounts(shift, yearOf(today));
   usePageTitle("Shift");
@@ -27,7 +27,7 @@ export function Home() {
         <div className="label">{formatLongDate(today)}</div>
         <h1 className="sr-only">Shift</h1>
         <div className="amount num">{mine < 0 ? "You owe " + formatMoney(mine) : mine > 0 ? "You're owed " + formatMoney(mine) : "You're all square"}</div>
-        {mine !== 0 && <a href={href("settle")} className="link-btn" style={{ padding: 0, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Settle up</a>}
+        {mine !== 0 && (isTreasurer || mine > 0) && <a href={href("settle")} className="link-btn" style={{ padding: 0, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Settle up</a>}
       </div>
 
       {next && (
@@ -41,7 +41,7 @@ export function Home() {
               <button className="btn ghost" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
             )}
           </div>
-          {seesRotation && shift.rotation.length > 1 && (
+          {shift.rotation.length > 1 && (
             <>
               <button type="button" className="link-btn" style={{ padding: 0, marginTop: 4 }} aria-expanded={showRotation}
                 onClick={() => setShowRotation(!showRotation)}>
@@ -63,7 +63,11 @@ export function Home() {
         </section>
       )}
 
-      <a className="btn primary" href={href("log")} style={{ height: 60, fontSize: 18 }}>+ Log a meal</a>
+      {isTreasurer ? (
+        <a className="btn primary" href={href("log")} style={{ height: 60, fontSize: 18 }}>+ Log a meal</a>
+      ) : mine < 0 ? (
+        <a className="btn primary" href={href("settle")} style={{ height: 60, fontSize: 18 }}>Pay back {formatMoney(mine)}</a>
+      ) : null}
 
       <div>
         {isTreasurer && owingDues > 0 && (

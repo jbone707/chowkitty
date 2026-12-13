@@ -9,7 +9,7 @@ import { More } from "../components/More";
 import { memberName, useStore } from "../lib/store";
 
 export function Crew() {
-  const { shift, data, today, isTreasurer, isMain, seesRotation, updateShift, setData, resetDemo } = useStore();
+  const { shift, data, today, isTreasurer, isMain, updateShift, setData, resetDemo } = useStore();
   usePageTitle("Crew");
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
@@ -87,11 +87,11 @@ export function Crew() {
             <button className="link-btn" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
           )}
         </div>
-        <div className="list">{shift.rotation.slice(0, seesRotation ? 3 : 1).map(rotationRow)}</div>
+        <div className="list">{shift.rotation.slice(0, 3).map(rotationRow)}</div>
       </section>
 
       <div>
-        {seesRotation && shift.rotation.length > 3 && (
+        {shift.rotation.length > 3 && (
           <More label="Full cook rotation">
             <div className="list">{shift.rotation.map(rotationRow).slice(3)}</div>
             <div className="small" style={{ marginTop: 6 }}>
@@ -110,18 +110,6 @@ export function Crew() {
             ))}
           </div>
         </More>
-
-        {isTreasurer && (
-          <More label="Crew settings">
-            <div>
-              <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Crew can see the full cook rotation</div>
-              <div className="seg">
-                <button type="button" aria-pressed={shift.crewSeesRotation} onClick={() => updateShift((s) => ({ ...s, crewSeesRotation: true }))}>Yes</button>
-                <button type="button" aria-pressed={!shift.crewSeesRotation} onClick={() => updateShift((s) => ({ ...s, crewSeesRotation: false }))}>No, just who's next</button>
-              </div>
-            </div>
-          </More>
-        )}
 
         {isTreasurer && (
           <More label="Add someone to the crew">
