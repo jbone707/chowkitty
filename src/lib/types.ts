@@ -215,6 +215,11 @@ export interface Shift {
   tour: Tour | null;
   /** Treasurer's choice: can regular crew see the kitty balance? */
   crewSeesKitty: boolean;
+  /**
+   * The treasurer has checked the totals. Until then nobody can pay what they owe
+   * (covers' same-day dues aren't held). Where the treasurer confirms is still to be designed.
+   */
+  totalsConfirmed?: boolean;
   /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */
   roundUp: boolean;
   /** Kitty balance before anything recorded here. */

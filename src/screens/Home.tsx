@@ -55,11 +55,17 @@ export function Home() {
         <div className="small">{formatLongDate(dayDate(tour, day))}</div>
       </div>
 
-      {(mine !== 0 || myDues.length > 0) && (
+      {mine < 0 && !shift.totalsConfirmed && (
+        <div className="quiet-link" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", cursor: "default" }}>
+          <span>You owe {formatMoney(mine)}</span>
+          <span className="small">Waiting for {shift.treasurerId === me ? "you" : memberName(shift, shift.treasurerId).split(" ")[0]} to confirm totals</span>
+        </div>
+      )}
+      {((mine !== 0 && (mine > 0 || shift.totalsConfirmed)) || myDues.length > 0) && (
         <a className="quiet-link" href={href("settle")} style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
           <span>
-            {mine < 0 ? `You owe ${formatMoney(mine)}` : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
-            {mine !== 0 && myDues.length > 0 ? " · " : ""}
+            {mine < 0 && shift.totalsConfirmed ? `You owe ${formatMoney(mine)}` : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
+            {(mine > 0 || (mine < 0 && shift.totalsConfirmed)) && myDues.length > 0 ? " · " : ""}
             {myDues.length > 0 && `${plural(myDues.length, "cover")} owe you today`}
           </span>
           <span className="link-btn" style={{ padding: 0, minHeight: 0 }}>Settle up</span>

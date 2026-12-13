@@ -22,7 +22,9 @@ export function SettleUp() {
   const markPaid = (t: Transfer, mealId?: string) =>
     updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("settle"), date: today, ...t, ...(mealId ? { mealId } : {}) }] }));
   const who = (id: string, verb: string) => (id === data.meId ? <><strong>You</strong> {verb} </> : <><strong>{id === "kitty" ? "The kitty" : memberName(shift, id)}</strong> {verb}s </>);
-  const row = (t: Transfer, mealId?: string, note?: string) => (
+  // Crew can't pay what they owe until the treasurer confirms the totals. Covers' same-day dues aren't held.
+  const held = !shift.totalsConfirmed && !isTreasurer;
+  const row = (t: Transfer, mealId?: string, note?: string, canPay = true) => (
     <div className="card" key={t.from + t.to + (mealId ?? "")} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px" }}>
       <div style={{ fontSize: 15, lineHeight: 1.35 }}>
         {who(t.from, "pay")}
@@ -30,7 +32,7 @@ export function SettleUp() {
         <div className="num owes" style={{ fontSize: 18, fontWeight: 700 }}>{formatMoney(t.amount)}</div>
         {note && <div className="small">{note}</div>}
       </div>
-      <button className="btn" onClick={() => markPaid(t, mealId)}>Mark paid</button>
+      {canPay && <button className="btn" onClick={() => markPaid(t, mealId)}>Mark paid</button>}
     </div>
   );
   const lede = shift.costMode === "set" ? "Set amount: crew pay their amount into the kitty, and the kitty pays back whoever bought the food."
@@ -59,11 +61,16 @@ export function SettleUp() {
       {perMeal.map(({ meal, ts }) => (
         <section key={meal.id} aria-label={meal.title} className="stack" style={{ gap: 8 }}>
           <h2 className="eyebrow" style={{ margin: 0 }}>{meal.kind ? mealKindLabel(meal.kind) : meal.title}, {formatDate(meal.date, today)}</h2>
-          {ts.map((t) => row(t, meal.id))}
+          {ts.map((t) => row(t, meal.id, undefined, !held))}
         </section>
       ))}
 
-      {transfers.length > 0 && <div className="stack" style={{ gap: 8 }}>{transfers.map((t) => row(t))}</div>}
+      {held && (perMeal.length > 0 || transfers.length > 0) && (
+        <div className="card" style={{ padding: "12px 14px", fontWeight: 600 }}>
+          Waiting for {memberName(shift, shift.treasurerId).split(" ")[0]} to confirm the totals. You can pay once they do.
+        </div>
+      )}
+      {transfers.length > 0 && <div className="stack" style={{ gap: 8 }}>{transfers.map((t) => row(t, undefined, undefined, !held))}</div>}
 
       {nothing && (
         <div className="card" style={{ textAlign: "center", fontWeight: 600, padding: 18 }}>{isTreasurer ? "Everyone's square." : "Nothing to pay back right now."}</div>

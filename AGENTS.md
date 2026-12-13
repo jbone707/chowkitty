@@ -70,6 +70,9 @@ Each shift at each station has its own kitty and one treasurer.
   shift's cook first ("Cooking"), then next up. The cook drops to the bottom only when every meal of
   the shift is logged or skipped (`settleRotation`, run on every save), not per meal.
 - **Me tab past meals are the shift cook's** (2026-12-13, James): "Past meals by [cook]".
+- **No paying until the treasurer confirms totals** (2026-12-13, James). `totalsConfirmed` on the
+  shift gates "You owe" and Mark paid for crew. Covers' same-day dues are not held. Where and how the
+  treasurer confirms is being designed next (new tab); not built yet.
 - **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their
   set amount) straight to whoever bought the food, whatever the settle mode. Never on the tab.
 - **Money rules are per-shift treasurer settings** (2026-12-13, James: "all stations do it
