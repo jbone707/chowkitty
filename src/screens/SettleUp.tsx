@@ -67,7 +67,7 @@ export function SettleUp() {
 
       {held && (perMeal.length > 0 || transfers.length > 0) && (
         <div className="card" style={{ padding: "12px 14px", fontWeight: 600 }}>
-          Waiting for the treasurer to confirm totals. You can pay once they do.
+          Waiting for {memberName(shift, shift.treasurerId).split(" ")[0]} to confirm totals. You can pay once they do.
         </div>
       )}
       {transfers.length > 0 && <div className="stack" style={{ gap: 8 }}>{transfers.map((t) => row(t, undefined, undefined, !held))}</div>}
