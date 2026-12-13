@@ -320,3 +320,19 @@ describe("per-day cooks and reordering", () => {
     expect(moveTo(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
   });
 });
+
+describe("old saves", () => {
+  it("a save from an earlier build is repaired instead of crashing", async () => {
+    const { repair } = await import("./store");
+    const { demoData } = await import("./seed");
+    const d = demoData("2026-12-13");
+    const s = d.shifts[0] as unknown as Record<string, unknown>;
+    const t = s.tour as Record<string, unknown>;
+    delete t.cooks; t.cook = "mike"; t.rotated = false;
+    delete s.charges; delete s.favorites;
+    const fixed = repair(d);
+    expect(fixed.shifts[0].tour!.cooks[0]).toBe("mike");
+    expect(fixed.shifts[0].tour!.rotated).toEqual([]);
+    expect(fixed.shifts[0].charges).toEqual([]);
+  });
+});

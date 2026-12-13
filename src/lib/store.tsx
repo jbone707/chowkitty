@@ -9,17 +9,61 @@ import type { AppData, Shift } from "./types";
 // v2 (2026-12-13) follows a real shift; older v1 saves are replaced by the demo.
 const KEY = "chowkitty:v2";
 
+// 2026-12-13: a save from an earlier preview build (tour.cook instead of tour.cooks)
+// crashed the app to a white screen on James's phone. Every load now repairs
+// missing fields from the demo's defaults, so an older save can't break the app.
+export function repair(data: AppData): AppData {
+  const base = demoData(todayLocal()).shifts[0];
+  const shifts = data.shifts.map((raw) => {
+    const s = { ...base, ...raw } as Shift & { reimburse?: unknown; expenses?: unknown; openMeals?: unknown };
+    for (const k of ["members", "rotation", "meals", "settlements", "contributions", "guests", "favorites", "charges", "coTreasurers"] as const) {
+      if (!Array.isArray(s[k])) (s as unknown as Record<string, unknown>)[k] = [];
+    }
+    if (!Array.isArray(s.plan) || !s.plan.length) s.plan = base.plan;
+    if (s.tour) {
+      const t = s.tour as typeof s.tour & { cook?: string | null };
+      const days = Array.isArray(t.days) ? t.days : [];
+      s.tour = {
+        ...t,
+        days,
+        meals: Array.isArray(t.meals) ? t.meals.map((m) => ({ ...m, receipts: Array.isArray(m.receipts) ? m.receipts : [] })) : [],
+        cooks: Array.isArray(t.cooks) && t.cooks.length === days.length ? t.cooks : days.map((_, i) => (i === 0 ? t.cook ?? null : null)),
+        cookConfirmed: !!t.cookConfirmed,
+        rotated: Array.isArray(t.rotated) ? t.rotated : [],
+      };
+      delete (s.tour as { cook?: unknown }).cook;
+    }
+    delete s.reimburse;
+    delete s.expenses;
+    delete s.openMeals;
+    return s as Shift;
+  });
+  const activeShiftId = shifts.some((s) => s.id === data.activeShiftId) ? data.activeShiftId : shifts[0].id;
+  const meId = shifts[0].members.some((m) => m.id === data.meId) ? data.meId : shifts[0].treasurerId;
+  return { version: 2, meId, activeShiftId, shifts };
+}
+
 function load(): AppData {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const data = JSON.parse(raw) as AppData;
-      if (data.version === 2 && data.shifts.length) return data;
+      if (data.version === 2 && Array.isArray(data.shifts) && data.shifts.length) return repair(data);
     }
   } catch {
     // Unreadable data falls through to the demo.
   }
   return demoData(todayLocal());
+}
+
+/** Wipe this phone's saved data. The crash screen uses it as a way out. */
+export function clearSaved(): void {
+  try {
+    localStorage.removeItem(KEY);
+    sessionStorage.clear();
+  } catch {
+    // Nothing more we can do.
+  }
 }
 
 interface Store {
