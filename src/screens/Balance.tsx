@@ -140,9 +140,14 @@ function stableOrder<T extends { id: string }>(list: T[], order: string[]): T[] 
 
 /** Current shift: every crew member and what they owe for this shift, edit and mark paid in place. */
 function ShiftList() {
+  const { shift } = useStore();
+  if (!shift.tour) return <div className="card" style={{ padding: 16 }}>Start the shift on Run Shift to see what people owe.</div>;
+  return <ShiftRows />;
+}
+
+function ShiftRows() {
   const { shift, today, updateShift } = useStore();
-  const tour = shift.tour;
-  if (!tour) return <div className="card" style={{ padding: 16 }}>Start the shift on Run Shift to see what people owe.</div>;
+  const tour = shift.tour!;
   const owed = shiftOwed(shift);
   const why = owedReasons(shift);
   // People who still owe (or are owed) on top, paid and even below. Sorted when the screen
@@ -150,7 +155,8 @@ function ShiftList() {
   const [order] = useState(() => [...shift.members].sort((a, b) => rank(owed.get(a.id) ?? 0) - rank(owed.get(b.id) ?? 0)).map((m) => m.id));
   // Shoppers waiting to be paid back get their own section on top (James: "needs reimbursement").
   const [backIds] = useState(() => new Set(shift.members.filter((m) => (owed.get(m.id) ?? 0) < 0).map((m) => m.id)));
-  const isBack = (id: MemberId) => backIds.has(id) || (owed.get(id) ?? 0) < 0;
+  const paidBack = (id: MemberId) => (owed.get(id) ?? 0) === 0 && shift.settlements.some((x) => x.tourId === tour.id && x.to === id);
+  const isBack = (id: MemberId) => backIds.has(id) || (owed.get(id) ?? 0) < 0 || paidBack(id);
   const ordered = stableOrder(shift.members, order).filter((m) => !isBack(m.id));
   const backList = stableOrder(shift.members, order).filter((m) => isBack(m.id));
   const totalOwed = [...owed.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
