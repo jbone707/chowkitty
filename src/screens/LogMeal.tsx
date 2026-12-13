@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ReceiptIcon, SpinnerIcon } from "../components/icons";
-import { centsToInput, formatDate, formatMoney, parseMoney, plural } from "../lib/format";
+import { centsToInput, formatDate, formatMoney, parseMoney } from "../lib/format";
+import { More } from "../components/More";
 import { newId } from "../lib/ids";
 import { receiptIsSample, scanReceipt } from "../lib/receipt";
 import { afterCooked } from "../lib/rotation";
@@ -23,6 +24,8 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
   const [eaters, setEaters] = useState<MemberId[]>(everyone);
   const [scan, setScan] = useState<Scan>({ state: "none" });
   const [tried, setTried] = useState(false);
+  const [open, setOpen] = useState<null | "payer" | "eaters" | "cook" | "title">(null);
+  const toggle = (k: NonNullable<typeof open>) => setOpen(open === k ? null : k);
 
   const total = parseMoney(totalText);
   const totalOk = total !== null && total > 0;
@@ -87,7 +90,7 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
             <span>
               <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>Scan the receipt</span>
               <span className="small" style={{ display: "block", fontSize: 13, marginTop: 2 }}>
-                Snap a photo and we'll fill in the store, items and total. Or type it in below.
+                We'll fill in the total for you.
                 {receiptIsSample && " In this preview, any photo shows a sample receipt."}
               </span>
             </span>
@@ -120,81 +123,82 @@ export function LogMeal({ onSaved }: { onSaved: (msg: string) => void }) {
               <div style={{ fontWeight: 700 }}>{scan.receipt.store || "Store not found"}</div>
               {scan.receipt.date && <div className="small">{formatDate(scan.receipt.date, today)}</div>}
             </div>
-            <div className="small">{plural(scan.receipt.items.length, "item")}</div>
+            <div className="num" style={{ fontWeight: 700 }}>{formatMoney(scan.receipt.total)}</div>
           </div>
-          {scan.receipt.items.map((it, i) => (
-            <div className="item" key={i}><span>{it.name}</span><span className="num muted">{formatMoney(it.amount)}</span></div>
-          ))}
-          <div className="item" style={{ borderTop: "1px solid var(--line-soft)", fontWeight: 700, padding: "10px 14px 12px" }}>
-            <span>Total on receipt</span><span className="num">{formatMoney(scan.receipt.total)}</span>
-          </div>
+          {scan.receipt.items.length > 0 && (
+            <div style={{ padding: "0 10px" }}>
+              <More label="See items">
+                {scan.receipt.items.map((it, i) => (
+                  <div className="item" key={i} style={{ padding: "6px 4px" }}><span>{it.name}</span><span className="num muted">{formatMoney(it.amount)}</span></div>
+                ))}
+              </More>
+            </div>
+          )}
         </div>
       )}
 
       <div className="field">
-        <label htmlFor="meal-title">What's for chow?</label>
-        <input id="meal-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoComplete="off" />
-      </div>
-
-      <div className="field">
         <label htmlFor="meal-total">
-          Receipt total <span className="hint">{scan.state === "done" ? "filled from the receipt, tap to fix" : "in dollars"}</span>
+          Receipt total {scan.state === "done" && <span className="hint">from the receipt, tap to fix</span>}
         </label>
         <input id="meal-total" className="input money num" inputMode="decimal" value={totalText}
           onChange={(e) => setTotalText(e.target.value)} aria-invalid={tried && !totalOk} aria-describedby="total-error" />
         {tried && !totalOk && <div id="total-error" className="error">Enter the receipt total, like 84.50.</div>}
       </div>
 
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label" style={{ marginBottom: 8 }}>Who cooked? <span className="hint">Next in the rotation is picked</span></legend>
-        <div className="chips">
-          {shift.rotation.map((id) => (
-            <button type="button" key={id} className="chip" aria-pressed={cook === id} onClick={() => setCook(cook === id ? null : id)}>
-              {memberName(shift, id)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label" style={{ marginBottom: 8 }}>Who paid at the store?</legend>
-        <div className="chips">
+      <div>
+        <Pick label="Paid at the store" value={payer === "kitty" ? "Kitty card" : memberName(shift, payer)} open={open === "payer"} onToggle={() => toggle("payer")}>
           {[...everyone, "kitty" as const].map((id) => (
-            <button type="button" key={id} className="chip" aria-pressed={payer === id} onClick={() => setPayer(id)}>
+            <button type="button" key={id} className="chip" aria-pressed={payer === id} onClick={() => { setPayer(id); setOpen(null); }}>
               {id === "kitty" ? "Kitty card" : memberName(shift, id)}
             </button>
           ))}
-        </div>
-      </fieldset>
-
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <div className="section-head" style={{ margin: "0 0 8px" }}>
-          <legend className="label" style={{ float: "left" }}>Who ate? <span className="hint">{eaters.length} of {everyone.length}</span></legend>
-          <button type="button" className="link-btn" onClick={() => setEaters(eaters.length === everyone.length ? [] : everyone)}>
-            {eaters.length === everyone.length ? "Clear" : "Everyone"}
-          </button>
-        </div>
-        <div className="chips">
+        </Pick>
+        <Pick label="Who ate" value={eaters.length === everyone.length ? `Everyone (${everyone.length})` : `${eaters.length} of ${everyone.length}`}
+          open={open === "eaters"} onToggle={() => toggle("eaters")}>
           {shift.members.map((m) => (
             <button type="button" key={m.id} className="chip" aria-pressed={eaters.includes(m.id)} onClick={() => toggleEater(m.id)}>
               {m.name}
             </button>
           ))}
-        </div>
+        </Pick>
         {tried && eaters.length === 0 && <div className="error" style={{ marginTop: 8 }}>Pick at least one person who ate.</div>}
-      </fieldset>
-
-      <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div>
-          <div className="small" style={{ fontWeight: 600 }}>Each person's share</div>
-          <div className="small" style={{ marginTop: 2 }}>
-            {payer === "kitty" ? "Paid from the kitty, nobody owes" : reimbursed ? `Kitty pays ${memberName(shift, payer)} back` : `Eaters pay ${memberName(shift, payer)} back`}
-          </div>
-        </div>
-        <div className="big num owes" style={{ fontSize: 26 }}>{formatMoney(share)}</div>
+        <Pick label="Cooked" value={cook ? memberName(shift, cook) : "Nobody picked"} open={open === "cook"} onToggle={() => toggle("cook")}>
+          {shift.rotation.map((id) => (
+            <button type="button" key={id} className="chip" aria-pressed={cook === id} onClick={() => { setCook(id); setOpen(null); }}>
+              {memberName(shift, id)}
+            </button>
+          ))}
+        </Pick>
+        <Pick label="Meal" value={title.trim() || "Add a name (optional)"} open={open === "title"} onToggle={() => toggle("title")}>
+          <label htmlFor="meal-title" className="sr-only">What's for chow?</label>
+          <input id="meal-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoComplete="off" autoFocus />
+        </Pick>
       </div>
+
+      {canSave && (
+        <div className="small" style={{ fontSize: 14, textAlign: "center" }}>
+          <strong className="num" style={{ color: "var(--ink)" }}>{formatMoney(share)}</strong> each.{" "}
+          {payer === "kitty" ? "Paid from the kitty." : reimbursed ? `The kitty pays ${memberName(shift, payer)} back.` : `Eaters pay ${memberName(shift, payer)} back.`}
+        </div>
+      )}
 
       <button type="submit" className="btn primary" disabled={tried && !canSave}>Save meal</button>
     </form>
+  );
+}
+
+function Pick({ label, value, open, onToggle, children }: { label: string; value: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <div style={{ borderBottom: "1px solid var(--line)" }}>
+      <div className="pick" style={{ borderBottom: "none" }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="k">{label}</div>
+          <div className="v">{value}</div>
+        </div>
+        <button type="button" className="link-btn" aria-expanded={open} onClick={onToggle}>{open ? "Done" : "Change"}</button>
+      </div>
+      {open && <div className="chips" style={{ paddingBottom: 14 }}>{children}</div>}
+    </div>
   );
 }

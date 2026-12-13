@@ -43,8 +43,8 @@ export function WrapUp() {
           <div><div className="big num" style={{ fontSize: 22 }}>{formatMoney(w.perPlate)}</div><div className="small">a plate</div></div>
         </div>
       </section>
-      <Board title="Cooked the most" rows={w.topCooks} shift={shift} fmt={(v) => plural(v, "meal")} />
-      <Board title="Spent the most at the store" rows={w.topSpenders} shift={shift} fmt={formatMoneyRounded} />
+      <Board title="Top cook" rows={w.topCooks.slice(0, 1)} shift={shift} fmt={(v) => plural(v, "meal")} />
+      <Board title="Top shopper" rows={w.topSpenders.slice(0, 1)} shift={shift} fmt={formatMoneyRounded} />
       {(w.mostCooked || w.biggestReceipt) && (
         <div className="card" style={{ fontSize: 14, lineHeight: 1.45 }}>
           {w.mostCooked && <>Most cooked meal: <strong>{w.mostCooked.title}</strong> ({plural(w.mostCooked.times, "time")}). </>}

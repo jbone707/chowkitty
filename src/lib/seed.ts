@@ -101,6 +101,7 @@ export function demoData(today: CalendarDate): AppData {
     funding: "dues",
     monthlyDues: 2000,
     reimburse: "kitty",
+    crewSeesKitty: false,
     openingBalance: 61240,
     members: CREW,
     rotation: rot,
@@ -121,7 +122,7 @@ export function emptyShift(id: string, station: string, name: string, treasurer:
   return {
     id, station, name,
     treasurerId: treasurer.id,
-    funding: "dues", monthlyDues: 2000, reimburse: "kitty", openingBalance: 0,
+    funding: "dues", monthlyDues: 2000, reimburse: "kitty", crewSeesKitty: false, openingBalance: 0,
     members: [treasurer], rotation: [treasurer.id],
     meals: [], settlements: [], contributions: [], expenses: [],
   };

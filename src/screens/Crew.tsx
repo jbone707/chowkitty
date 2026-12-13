@@ -4,10 +4,11 @@ import { newId } from "../lib/ids";
 import { skipNext, syncRotation } from "../lib/rotation";
 import { emptyShift } from "../lib/seed";
 import { usePageTitle } from "../lib/route";
+import { More } from "../components/More";
 import { memberName, useStore } from "../lib/store";
 
 export function Crew() {
-  const { shift, data, today, updateShift, setData, resetDemo } = useStore();
+  const { shift, data, today, isTreasurer, updateShift, setData, resetDemo } = useStore();
   usePageTitle("Crew");
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
@@ -45,112 +46,140 @@ export function Crew() {
 
   const others = data.shifts.filter((s) => s.id !== shift.id);
 
+  const crewMember = shift.members.find((m) => m.id !== shift.treasurerId);
+  const rotationRow = (id: string, i: number) => (
+    <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
+      <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
+      <div style={{ flex: 1, fontWeight: 500 }}>{memberName(shift, id)}{id === data.meId ? " (you)" : ""}</div>
+      {i === 0 ? <span className="badge">Up next</span> : lastCooked.has(id) && (
+        <div className="small">Cooked {formatDate(lastCooked.get(id)!, today)}</div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="stack">
+    <div className="stack" style={{ gap: 20 }}>
       <div>
         <h1>{shift.name} Crew</h1>
-        <p className="lede">
-          {shift.station} · Treasurer: {memberName(shift, shift.treasurerId)}
-          <br />
-          Each shift runs its own kitty with its own treasurer.
-        </p>
+        <p className="lede">{shift.station} · Treasurer: {memberName(shift, shift.treasurerId)}</p>
       </div>
-
-      <section className="list" aria-label="Crew members">
-        {shift.members.map((m) => (
-          <div className="row" key={m.id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
-            <div className="avatar plain" aria-hidden="true">{initials(m.name)}</div>
-            <div style={{ flex: 1, fontWeight: 500 }}>{m.name}{m.id === data.meId ? " (you)" : ""}</div>
-            <div className="small" style={{ fontWeight: 600 }}>{m.id === shift.treasurerId ? "Treasurer" : m.role}</div>
-          </div>
-        ))}
-      </section>
-
-      <form className="card form-card" onSubmit={addMember} noValidate aria-labelledby="add-h">
-        <h2 id="add-h" style={{ margin: 0, fontSize: 15 }}>Add Someone to the Crew</h2>
-        <div className="small">Invite links come with shared crew accounts. For now, add people by name.</div>
-        <div className="field">
-          <label htmlFor="m-name">Name</label>
-          <input id="m-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
-        </div>
-        <div className="field">
-          <label htmlFor="m-role">Role <span className="hint">optional</span></label>
-          <input id="m-role" className="input" value={role} onChange={(e) => setRole(e.target.value)} autoComplete="off" />
-        </div>
-        {nameErr && <div className="error">{nameErr}</div>}
-        <button type="submit" className="btn">Add to crew</button>
-      </form>
 
       <section aria-labelledby="rot-h">
         <div className="section-head">
-          <h2 id="rot-h" className="eyebrow" style={{ margin: 0 }}>Cook rotation</h2>
-          {shift.rotation.length > 1 && (
-            <button className="link-btn" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip next cook</button>
+          <h2 id="rot-h" className="eyebrow" style={{ margin: 0 }}>Who cooks next</h2>
+          {isTreasurer && shift.rotation.length > 1 && (
+            <button className="link-btn" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
           )}
         </div>
-        <div className="list">
-          {shift.rotation.map((id, i) => (
-            <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
-              <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
-              <div style={{ flex: 1, fontWeight: 500 }}>{memberName(shift, id)}</div>
-              {i === 0 ? <span className="badge">Up next</span> : lastCooked.has(id) && (
-                <div className="small">Cooked {formatDate(lastCooked.get(id)!, today)}</div>
-              )}
-            </div>
-          ))}
-        </div>
-        <div className="small" style={{ marginTop: 6 }}>Logging a meal moves that cook to the bottom.</div>
+        <div className="list">{shift.rotation.slice(0, 3).map(rotationRow)}</div>
       </section>
 
-      <section aria-labelledby="shifts-h" className="stack" style={{ gap: 8 }}>
-        <div className="section-head" style={{ margin: 0 }}><h2 id="shifts-h" className="eyebrow" style={{ margin: 0 }}>Other shift kitties</h2></div>
-        {others.length > 0 && (
+      <div>
+        {shift.rotation.length > 3 && (
+          <More label="Full cook rotation">
+            <div className="list">{shift.rotation.map(rotationRow).slice(3)}</div>
+            <div className="small" style={{ marginTop: 6 }}>Logging a meal moves that cook to the bottom.</div>
+          </More>
+        )}
+        <More label={`Everyone on ${shift.name} (${shift.members.length})`}>
           <div className="list">
-            {others.map((s) => (
-              <div className="row" key={s.id} style={{ padding: "6px 8px 6px 14px" }}>
-                <div>
-                  <div style={{ fontWeight: 500 }}>{s.station} · {s.name}</div>
-                  <div className="small">Treasurer: {memberName(s, s.treasurerId)}</div>
-                </div>
-                <button className="btn ghost" onClick={() => setData((d) => ({ ...d, activeShiftId: s.id }))}>Switch</button>
+            {shift.members.map((m) => (
+              <div className="row" key={m.id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
+                <div className="avatar plain" aria-hidden="true">{initials(m.name)}</div>
+                <div style={{ flex: 1, fontWeight: 500 }}>{m.name}{m.id === data.meId ? " (you)" : ""}</div>
+                <div className="small" style={{ fontWeight: 600 }}>{m.id === shift.treasurerId ? "Treasurer" : m.role}</div>
               </div>
             ))}
           </div>
-        )}
-        <form className="card form-card" onSubmit={addShift} noValidate>
-          <div className="small">Start a kitty for another shift. You'll be its treasurer.</div>
-          <div className="field">
-            <label htmlFor="s-station">Station</label>
-            <input id="s-station" className="input" value={station} onChange={(e) => setStation(e.target.value)} autoComplete="off" />
-          </div>
-          <div className="field">
-            <label htmlFor="s-name">Shift</label>
-            <input id="s-name" className="input" value={shiftName} onChange={(e) => setShiftName(e.target.value)} autoComplete="off" />
-          </div>
-          {shiftErr && <div className="error">{shiftErr}</div>}
-          <button type="submit" className="btn">Start shift kitty</button>
-        </form>
-      </section>
+        </More>
 
-      <section className="card form-card" aria-labelledby="device-h">
-        <h2 id="device-h" style={{ margin: 0, fontSize: 15 }}>Saved on This Phone</h2>
-        <div className="small">
-          For now the books live on this phone only. Shared crew accounts, so everyone sees the same kitty, come next.
-        </div>
-        {confirmReset ? (
-          <div className="stack" style={{ gap: 8 }}>
-            <div className="error">This erases everything on this phone and puts the sample Station 7 crew back. It can't be undone.</div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button className="btn" style={{ borderColor: "var(--red)", color: "var(--red)" }} onClick={() => { resetDemo(); setConfirmReset(false); }}>
-                Erase and reset
-              </button>
-              <button className="btn ghost" onClick={() => setConfirmReset(false)}>Keep my data</button>
-            </div>
-          </div>
-        ) : (
-          <button className="btn ghost" onClick={() => setConfirmReset(true)}>Reset to sample data</button>
+        {isTreasurer && (
+          <More label="Add someone to the crew">
+            <form className="card form-card" onSubmit={addMember} noValidate>
+              <div className="small">Invite links come with shared crew accounts. For now, add people by name.</div>
+              <div className="field">
+                <label htmlFor="m-name">Name</label>
+                <input id="m-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+              </div>
+              <div className="field">
+                <label htmlFor="m-role">Role <span className="hint">optional</span></label>
+                <input id="m-role" className="input" value={role} onChange={(e) => setRole(e.target.value)} autoComplete="off" />
+              </div>
+              {nameErr && <div className="error">{nameErr}</div>}
+              <button type="submit" className="btn">Add to crew</button>
+            </form>
+          </More>
         )}
-      </section>
+
+        {isTreasurer && (
+          <More label="Other shift kitties">
+            <div className="stack" style={{ gap: 10 }}>
+              {others.length > 0 && (
+                <div className="list">
+                  {others.map((s) => (
+                    <div className="row" key={s.id} style={{ padding: "6px 8px 6px 14px" }}>
+                      <div>
+                        <div style={{ fontWeight: 500 }}>{s.station} · {s.name}</div>
+                        <div className="small">Treasurer: {memberName(s, s.treasurerId)}</div>
+                      </div>
+                      <button className="btn ghost" onClick={() => setData((d) => ({ ...d, activeShiftId: s.id, meId: s.treasurerId }))}>Switch</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <form className="card form-card" onSubmit={addShift} noValidate>
+                <div className="small">Start a kitty for another shift. You'll be its treasurer.</div>
+                <div className="field">
+                  <label htmlFor="s-station">Station</label>
+                  <input id="s-station" className="input" value={station} onChange={(e) => setStation(e.target.value)} autoComplete="off" />
+                </div>
+                <div className="field">
+                  <label htmlFor="s-name">Shift</label>
+                  <input id="s-name" className="input" value={shiftName} onChange={(e) => setShiftName(e.target.value)} autoComplete="off" />
+                </div>
+                {shiftErr && <div className="error">{shiftErr}</div>}
+                <button type="submit" className="btn">Start shift kitty</button>
+              </form>
+            </div>
+          </More>
+        )}
+
+        <More label="Try the other view">
+          <div className="card form-card">
+            <div className="small">
+              Until crew accounts arrive, this phone can show either view. You're seeing it as{" "}
+              <strong>{memberName(shift, data.meId)}</strong> ({isTreasurer ? "treasurer" : "crew"}).
+            </div>
+            {isTreasurer && crewMember && (
+              <button className="btn" onClick={() => setData((d) => ({ ...d, meId: crewMember.id }))}>View as {crewMember.name} (crew)</button>
+            )}
+            {!isTreasurer && (
+              <button className="btn" onClick={() => setData((d) => ({ ...d, meId: shift.treasurerId }))}>
+                View as {memberName(shift, shift.treasurerId)} (treasurer)
+              </button>
+            )}
+          </div>
+        </More>
+
+        <More label="Saved on this phone">
+          <div className="card form-card">
+            <div className="small">For now the books live on this phone only. Shared crew accounts come next.</div>
+            {confirmReset ? (
+              <div className="stack" style={{ gap: 8 }}>
+                <div className="error">This erases everything on this phone and puts the sample Station 7 crew back. It can't be undone.</div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button className="btn" style={{ borderColor: "var(--red)", color: "var(--red)" }} onClick={() => { resetDemo(); setConfirmReset(false); }}>
+                    Erase and reset
+                  </button>
+                  <button className="btn ghost" onClick={() => setConfirmReset(false)}>Keep my data</button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn ghost" onClick={() => setConfirmReset(true)}>Reset to sample data</button>
+            )}
+          </div>
+        </More>
+      </div>
     </div>
   );
 }

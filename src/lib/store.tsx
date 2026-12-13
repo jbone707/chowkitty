@@ -12,7 +12,10 @@ function load(): AppData {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const data = JSON.parse(raw) as AppData;
-      if (data.version === 1 && data.shifts.length) return data;
+      if (data.version === 1 && data.shifts.length) {
+        // Older saves predate the crew-sees-kitty setting: default it off.
+        return { ...data, shifts: data.shifts.map((s) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false })) };
+      }
     }
   } catch {
     // Unreadable data falls through to the demo.
@@ -24,6 +27,10 @@ interface Store {
   data: AppData;
   shift: Shift;
   today: string;
+  /** Is the person on this phone the active shift's treasurer? */
+  isTreasurer: boolean;
+  /** Can the person on this phone see the kitty balance? */
+  seesKitty: boolean;
   updateShift: (change: (s: Shift) => Shift) => void;
   setData: (change: (d: AppData) => AppData) => void;
   resetDemo: () => void;
@@ -52,9 +59,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(() => setDataState(demoData(todayLocal())), []);
 
   const shift = data.shifts.find((s) => s.id === data.activeShiftId) ?? data.shifts[0];
+  const isTreasurer = data.meId === shift.treasurerId;
+  const seesKitty = isTreasurer || shift.crewSeesKitty;
   const value = useMemo(
-    () => ({ data, shift, today, updateShift, setData, resetDemo }),
-    [data, shift, today, updateShift, setData, resetDemo],
+    () => ({ data, shift, today, isTreasurer, seesKitty, updateShift, setData, resetDemo }),
+    [data, shift, today, isTreasurer, seesKitty, updateShift, setData, resetDemo],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

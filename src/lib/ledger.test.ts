@@ -8,7 +8,7 @@ import type { Meal, Shift } from "./types";
 function shift(meals: Meal[], extra: Partial<Shift> = {}): Shift {
   return {
     id: "s", station: "Station 1", name: "A Shift", treasurerId: "a",
-    funding: "dues", monthlyDues: 2000, reimburse: "eaters", openingBalance: 10000,
+    funding: "dues", monthlyDues: 2000, reimburse: "eaters", crewSeesKitty: false, openingBalance: 10000,
     members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), role: "" })),
     rotation: ["a", "b", "c"], meals, settlements: [], contributions: [], expenses: [],
     ...extra,

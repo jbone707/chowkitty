@@ -18,7 +18,7 @@ const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Rout
 
 export function App() {
   const route = useRoute();
-  const { shift } = useStore();
+  const { shift, seesKitty } = useStore();
   // Lives here, above the screens, so it survives the screen change after a save.
   const [toast, setToast] = useState("");
 
@@ -46,8 +46,8 @@ export function App() {
         {route === "crew" && <Crew />}
         {route === "wrap-up" && <WrapUp />}
       </main>
-      <nav className="nav" aria-label="Main">
-        {TABS.map((t) => {
+      <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${seesKitty ? 4 : 3}, minmax(0, 1fr))` }}>
+        {TABS.filter((t) => t.route !== "kitty" || seesKitty).map((t) => {
           const on = route === t.route || (t.also ?? []).includes(route);
           return (
             <a key={t.route} href={href(t.route)} aria-current={on ? "page" : undefined}>

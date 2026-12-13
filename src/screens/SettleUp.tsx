@@ -1,21 +1,23 @@
 import { formatDate, formatMoney } from "../lib/format";
+import { More } from "../components/More";
 import { newId } from "../lib/ids";
 import { netBalances, suggestTransfers } from "../lib/ledger";
 import { usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 
 export function SettleUp() {
-  const { shift, today, updateShift } = useStore();
+  const { shift, data, today, isTreasurer, updateShift } = useStore();
   usePageTitle("Settle Up");
   const net = netBalances(shift);
-  const transfers = suggestTransfers(net);
+  // Crew see only their own paybacks; the treasurer sees everyone's.
+  const transfers = suggestTransfers(net).filter((t) => isTreasurer || t.from === data.meId || t.to === data.meId);
   const recent = shift.settlements.slice(-5).reverse();
 
   return (
     <div className="stack">
       <div>
         <h1>Settle Up</h1>
-        <p className="lede">Pay each other back however you like, cash or Venmo. Then mark it paid here so the books match.</p>
+        <p className="lede">Pay back in cash or Venmo, then tap Mark paid.</p>
       </div>
 
       {transfers.length ? (
@@ -23,7 +25,8 @@ export function SettleUp() {
           {transfers.map((t) => (
             <div className="card" key={t.from + t.to} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "12px 14px" }}>
               <div style={{ fontSize: 15, lineHeight: 1.35 }}>
-                <strong>{memberName(shift, t.from)}</strong> pays <strong>{memberName(shift, t.to)}</strong>
+                {t.from === data.meId ? <><strong>You</strong> pay </> : <><strong>{memberName(shift, t.from)}</strong> pays </>}
+                <strong>{t.to === data.meId ? "you" : memberName(shift, t.to)}</strong>
                 <div className="num owes" style={{ fontSize: 18, fontWeight: 700 }}>{formatMoney(t.amount)}</div>
               </div>
               <button className="btn" onClick={() =>
@@ -34,12 +37,12 @@ export function SettleUp() {
           ))}
         </div>
       ) : (
-        <div className="card" style={{ textAlign: "center", fontWeight: 600, padding: 18 }}>Everyone's square.</div>
+        <div className="card" style={{ textAlign: "center", fontWeight: 600, padding: 18 }}>{isTreasurer ? "Everyone's square." : "Nothing to pay back right now."}</div>
       )}
 
-      <section aria-labelledby="balances">
-        <div className="section-head"><h2 id="balances" className="eyebrow" style={{ margin: 0 }}>Crew balances</h2></div>
-        <div className="list">
+      {isTreasurer && <More label="See everyone's balance">
+      <section aria-label="Crew balances">
+                <div className="list">
           {shift.members.map((m) => {
             const v = net.get(m.id) ?? 0;
             return (
@@ -55,8 +58,8 @@ export function SettleUp() {
       </section>
 
       {recent.length > 0 && (
-        <section aria-labelledby="paid">
-          <div className="section-head"><h2 id="paid" className="eyebrow" style={{ margin: 0 }}>Marked paid</h2></div>
+        <section aria-label="Marked paid">
+          <div className="small" style={{ fontWeight: 600, margin: "14px 0 6px" }}>Marked paid</div>
           <div className="list">
             {recent.map((s) => (
               <div className="row" key={s.id} style={{ padding: "6px 8px 6px 14px" }}>
@@ -73,6 +76,7 @@ export function SettleUp() {
           </div>
         </section>
       )}
+      </More>}
     </div>
   );
 }

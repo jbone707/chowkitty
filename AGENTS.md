@@ -32,6 +32,13 @@ Each shift at each station has its own kitty and one treasurer.
 - **Receipt reading is checked by a person before saving** (2026-12-13, James). The model fills in
   store, date, items and total; the shopper can fix the total before saving. Model text is cleaned of
   Markdown and long dashes in `receiptNormalize.ts` before it renders.
+- **One question per screen, detail behind a tap** (2026-12-12, James: first preview was "way too much
+  info, overwhelming"). Each screen leads with one answer and one main button; lists, history and
+  settings sit behind `More` toggles.
+- **Two views: treasurer and crew** (2026-12-12, James). Crew see what they owe, who cooks next, Log a
+  Meal and their own paybacks. The treasurer also gets the Kitty tab, dues, spending, settings, adding
+  crew and other shifts. The treasurer decides whether crew can see the kitty balance (`crewSeesKitty`,
+  default off). Until accounts exist, Crew > "Try the other view" switches which person this phone is.
 - **Demo data is fictional** (2026-12-12). The Station 7 C Shift crew in `seed.ts` is made up.
 - chowkitty.com hookup is v2.
 
