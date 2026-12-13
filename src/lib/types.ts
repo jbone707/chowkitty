@@ -84,6 +84,13 @@ export interface Expense {
   amount: Cents;
 }
 
+/** Someone the treasurer lets run the books too: a co-host (no end date) or a temp treasurer. */
+export interface CoTreasurer {
+  memberId: MemberId;
+  /** Last day they can act, or null for no end date. */
+  until: CalendarDate | null;
+}
+
 export type FundingMode = "dues" | "chip-in";
 export type ReimburseMode = "kitty" | "eaters";
 
@@ -92,6 +99,7 @@ export interface Shift {
   station: string;
   name: string;
   treasurerId: MemberId;
+  coTreasurers: CoTreasurer[];
   funding: FundingMode;
   monthlyDues: Cents;
   reimburse: ReimburseMode;

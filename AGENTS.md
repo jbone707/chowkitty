@@ -46,6 +46,13 @@ Each shift at each station has its own kitty and one treasurer.
 - **Round up** (2026-12-12, James). Treasurer switch, off by default: each eater's share rounds up
   to the whole dollar and the extra is owed to the kitty (shows in Settle Up as "pays the kitty").
   Only applies when eaters pay the shopper back. Fixed per meal when saved.
+- **Each shift is fully isolated** (2026-12-12, James). No treasurer or crew member sees another
+  shift's or station's data, and the app has no cross-shift lists. Shared accounts must enforce this
+  per shift in the database, not just in the UI.
+- **Co-treasurers** (2026-12-12, James: "co host or a temp treasurer"). The main treasurer can add a
+  co-treasurer with an end date (temp) or none (co-host). Full treasurer powers for that shift through
+  the end date, then back to crew automatically. Only the main treasurer adds or removes them.
+  Logic in `src/lib/roles.ts`.
 - **Demo data is fictional** (2026-12-12). The Station 7 C Shift crew in `seed.ts` is made up.
 - chowkitty.com hookup is v2.
 

@@ -3,11 +3,12 @@ import { kittySummary, mealShares, netBalances, splitShares, suggestTransfers } 
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { cookCounts, yearWrapUp } from "./wrapup";
+import { activeCoTreasurers, canRunBooks, isMainTreasurer } from "./roles";
 import type { Meal, Shift } from "./types";
 
 function shift(meals: Meal[], extra: Partial<Shift> = {}): Shift {
   return {
-    id: "s", station: "Station 1", name: "A Shift", treasurerId: "a",
+    id: "s", station: "Station 1", name: "A Shift", treasurerId: "a", coTreasurers: [],
     funding: "dues", monthlyDues: 2000, reimburse: "eaters", crewSeesKitty: false, crewSeesRotation: false, roundUp: false, openingBalance: 10000,
     members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), role: "" })),
     rotation: ["a", "b", "c"], meals, settlements: [], contributions: [], expenses: [],
@@ -158,5 +159,25 @@ describe("round up", () => {
   });
   it("whole-dollar shares add nothing", () => {
     expect(mealShares(meal({ total: 3000, eaters: ["a", "b", "c"], roundUp: true })).extra).toBe(0);
+  });
+});
+
+describe("co-treasurers", () => {
+  it("run the books until their end date, then go back to crew", () => {
+    const s = shift([], { coTreasurers: [{ memberId: "b", until: "2026-12-31" }, { memberId: "c", until: null }] });
+    expect(canRunBooks(s, "a", "2026-12-15")).toBe(true);
+    expect(canRunBooks(s, "b", "2026-12-31")).toBe(true);
+    expect(canRunBooks(s, "b", "2027-01-01")).toBe(false);
+    expect(canRunBooks(s, "c", "2030-01-01")).toBe(true);
+    expect(activeCoTreasurers(s, "2027-01-01")).toEqual(["c"]);
+  });
+  it("only the main treasurer is main", () => {
+    const s = shift([], { coTreasurers: [{ memberId: "b", until: null }] });
+    expect(isMainTreasurer(s, "a")).toBe(true);
+    expect(isMainTreasurer(s, "b")).toBe(false);
+  });
+  it("a removed crew member loses co-treasurer powers", () => {
+    const s = shift([], { coTreasurers: [{ memberId: "z", until: null }] });
+    expect(canRunBooks(s, "z", "2026-12-15")).toBe(false);
   });
 });

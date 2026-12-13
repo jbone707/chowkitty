@@ -1,22 +1,23 @@
 import { useState, type FormEvent } from "react";
-import { initials, yearOf } from "../lib/format";
+import { formatDate, initials, yearOf } from "../lib/format";
+import { activeCoTreasurers } from "../lib/roles";
 import { newId } from "../lib/ids";
 import { makeNext, skipNext, syncRotation } from "../lib/rotation";
 import { cookCounts } from "../lib/wrapup";
-import { emptyShift } from "../lib/seed";
 import { usePageTitle } from "../lib/route";
 import { More } from "../components/More";
 import { memberName, useStore } from "../lib/store";
 
 export function Crew() {
-  const { shift, data, today, isTreasurer, seesRotation, updateShift, setData, resetDemo } = useStore();
+  const { shift, data, today, isTreasurer, isMain, seesRotation, updateShift, setData, resetDemo } = useStore();
   usePageTitle("Crew");
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [nameErr, setNameErr] = useState("");
-  const [station, setStation] = useState(shift.station);
-  const [shiftName, setShiftName] = useState("");
-  const [shiftErr, setShiftErr] = useState("");
+  const [coWho, setCoWho] = useState("");
+  const [coEnds, setCoEnds] = useState<"never" | "date">("never");
+  const [coUntil, setCoUntil] = useState("");
+  const [coErr, setCoErr] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
 
   const cooked = cookCounts(shift, yearOf(today));
@@ -34,19 +35,31 @@ export function Crew() {
     setRole("");
   }
 
-  function addShift(e: FormEvent) {
+  const co = activeCoTreasurers(shift, today);
+  const coEntry = (id: string) => shift.coTreasurers.find((c) => c.memberId === id);
+  const roleOf = (id: string, fallback: string) => {
+    if (id === shift.treasurerId) return "Treasurer";
+    if (co.includes(id)) {
+      const until = coEntry(id)?.until;
+      return until ? `Co-treasurer until ${formatDate(until, today)}` : "Co-treasurer";
+    }
+    return fallback;
+  };
+  const coCandidates = shift.members.filter((m) => m.id !== shift.treasurerId && !co.includes(m.id));
+
+  function addCo(e: FormEvent) {
     e.preventDefault();
-    if (!station.trim() || !shiftName.trim()) return setShiftErr("Enter the station and the shift, like Station 7 and B Shift.");
-    setShiftErr("");
-    const me = shift.members.find((m) => m.id === data.meId) ?? { id: data.meId, name: "You", role: "Treasurer" };
-    const fresh = emptyShift(newId("shift"), station.trim(), shiftName.trim(), { ...me, role: "Treasurer" });
-    setData((d) => ({ ...d, shifts: [...d.shifts, fresh], activeShiftId: fresh.id }));
-    setShiftName("");
+    if (!coWho) return setCoErr("Pick who should help run the books.");
+    if (coEnds === "date" && (!coUntil || coUntil < today)) return setCoErr("Pick an end date that's today or later.");
+    setCoErr("");
+    const entry = { memberId: coWho, until: coEnds === "date" ? coUntil : null };
+    updateShift((s) => ({ ...s, coTreasurers: [...s.coTreasurers.filter((c) => c.memberId !== coWho), entry] }));
+    setCoWho("");
+    setCoUntil("");
+    setCoEnds("never");
   }
 
-  const others = data.shifts.filter((s) => s.id !== shift.id);
 
-  const crewMember = shift.members.find((m) => m.id !== shift.treasurerId);
   const rotationRow = (id: string, i: number) => (
     <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
       <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
@@ -92,7 +105,7 @@ export function Crew() {
               <div className="row" key={m.id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
                 <div className="avatar plain" aria-hidden="true">{initials(m.name)}</div>
                 <div style={{ flex: 1, fontWeight: 500 }}>{m.name}{m.id === data.meId ? " (you)" : ""}</div>
-                <div className="small" style={{ fontWeight: 600 }}>{m.id === shift.treasurerId ? "Treasurer" : m.role}</div>
+                <div className="small" style={{ fontWeight: 600, textAlign: "right" }}>{roleOf(m.id, m.role)}</div>
               </div>
             ))}
           </div>
@@ -128,53 +141,77 @@ export function Crew() {
           </More>
         )}
 
-        {isTreasurer && (
-          <More label="Other shift kitties">
+        {isMain && (
+          <More label="Co-treasurers">
             <div className="stack" style={{ gap: 10 }}>
-              {others.length > 0 && (
+              <div className="small">
+                A co-treasurer can do everything you can for {shift.name}, except add or remove co-treasurers. Give them an end
+                date to cover a vacation, or none to share the job.
+              </div>
+              {shift.coTreasurers.length > 0 && (
                 <div className="list">
-                  {others.map((s) => (
-                    <div className="row" key={s.id} style={{ padding: "6px 8px 6px 14px" }}>
+                  {shift.coTreasurers.map((c) => (
+                    <div className="row" key={c.memberId} style={{ padding: "6px 8px 6px 14px" }}>
                       <div>
-                        <div style={{ fontWeight: 500 }}>{s.station} · {s.name}</div>
-                        <div className="small">Treasurer: {memberName(s, s.treasurerId)}</div>
+                        <div style={{ fontWeight: 500 }}>{memberName(shift, c.memberId)}</div>
+                        <div className="small">
+                          {c.until === null ? "No end date" : c.until < today ? `Ended ${formatDate(c.until, today)}` : `Until ${formatDate(c.until, today)}`}
+                        </div>
                       </div>
-                      <button className="btn ghost" onClick={() => setData((d) => ({ ...d, activeShiftId: s.id, meId: s.treasurerId }))}>Switch</button>
+                      <button className="link-btn" onClick={() =>
+                        updateShift((s) => ({ ...s, coTreasurers: s.coTreasurers.filter((x) => x.memberId !== c.memberId) }))}>
+                        Remove
+                      </button>
                     </div>
                   ))}
                 </div>
               )}
-              <form className="card form-card" onSubmit={addShift} noValidate>
-                <div className="small">Start a kitty for another shift. You'll be its treasurer.</div>
-                <div className="field">
-                  <label htmlFor="s-station">Station</label>
-                  <input id="s-station" className="input" value={station} onChange={(e) => setStation(e.target.value)} autoComplete="off" />
-                </div>
-                <div className="field">
-                  <label htmlFor="s-name">Shift</label>
-                  <input id="s-name" className="input" value={shiftName} onChange={(e) => setShiftName(e.target.value)} autoComplete="off" />
-                </div>
-                {shiftErr && <div className="error">{shiftErr}</div>}
-                <button type="submit" className="btn">Start shift kitty</button>
-              </form>
+              {coCandidates.length > 0 && (
+                <form className="card form-card" onSubmit={addCo} noValidate>
+                  <div className="field">
+                    <label htmlFor="co-who">Who</label>
+                    <select id="co-who" className="input" value={coWho} onChange={(e) => setCoWho(e.target.value)}>
+                      <option value="">Pick someone</option>
+                      {coCandidates.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </select>
+                  </div>
+                  <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+                    <legend className="label" style={{ marginBottom: 6 }}>How long</legend>
+                    <div className="seg">
+                      <button type="button" aria-pressed={coEnds === "never"} onClick={() => setCoEnds("never")}>No end date</button>
+                      <button type="button" aria-pressed={coEnds === "date"} onClick={() => setCoEnds("date")}>Until a date</button>
+                    </div>
+                  </fieldset>
+                  {coEnds === "date" && (
+                    <div className="field">
+                      <label htmlFor="co-until">Last day</label>
+                      <input id="co-until" type="date" className="input" min={today} value={coUntil} onChange={(e) => setCoUntil(e.target.value)} />
+                    </div>
+                  )}
+                  {coErr && <div className="error">{coErr}</div>}
+                  <button type="submit" className="btn">Add co-treasurer</button>
+                </form>
+              )}
             </div>
           </More>
         )}
 
-        <More label="Try the other view">
+        <More label="Try another view">
           <div className="card form-card">
             <div className="small">
-              Until crew accounts arrive, this phone can show either view. You're seeing it as{" "}
-              <strong>{memberName(shift, data.meId)}</strong> ({isTreasurer ? "treasurer" : "crew"}).
+              Until crew accounts arrive, this phone can show the app as anyone on the crew. You're seeing it as{" "}
+              <strong>{memberName(shift, data.meId)}</strong> ({isMain ? "treasurer" : isTreasurer ? "co-treasurer" : "crew"}).
             </div>
-            {isTreasurer && crewMember && (
-              <button className="btn" onClick={() => setData((d) => ({ ...d, meId: crewMember.id }))}>View as {crewMember.name} (crew)</button>
-            )}
-            {!isTreasurer && (
-              <button className="btn" onClick={() => setData((d) => ({ ...d, meId: shift.treasurerId }))}>
-                View as {memberName(shift, shift.treasurerId)} (treasurer)
-              </button>
-            )}
+            <div className="field">
+              <label htmlFor="view-as">View as</label>
+              <select id="view-as" className="input" value={data.meId} onChange={(e) => setData((d) => ({ ...d, meId: e.target.value }))}>
+                {shift.members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name} ({m.id === shift.treasurerId ? "treasurer" : co.includes(m.id) ? "co-treasurer" : "crew"})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </More>
 

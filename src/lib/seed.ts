@@ -103,6 +103,7 @@ export function demoData(today: CalendarDate): AppData {
     station: "Station 7",
     name: "C Shift",
     treasurerId: "james",
+    coTreasurers: [],
     funding: "dues",
     monthlyDues: 2000,
     reimburse: "kitty",
@@ -122,15 +123,4 @@ export function demoData(today: CalendarDate): AppData {
   };
 
   return { version: 1, meId: "james", activeShiftId: cShift.id, shifts: [cShift] };
-}
-
-/** A brand-new, empty shift kitty with one member: the treasurer. */
-export function emptyShift(id: string, station: string, name: string, treasurer: Member): Shift {
-  return {
-    id, station, name,
-    treasurerId: treasurer.id,
-    funding: "dues", monthlyDues: 2000, reimburse: "kitty", crewSeesKitty: false, crewSeesRotation: false, roundUp: false, openingBalance: 0,
-    members: [treasurer], rotation: [treasurer.id],
-    meals: [], settlements: [], contributions: [], expenses: [],
-  };
 }

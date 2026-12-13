@@ -8,13 +8,12 @@ import { memberName, useStore } from "../lib/store";
 import type { Shift } from "../lib/types";
 
 export function Kitty() {
-  const { shift, data, today, seesKitty, updateShift } = useStore();
+  const { shift, data, today, isTreasurer, seesKitty, updateShift } = useStore();
   usePageTitle("Kitty");
   const k = kittySummary(shift);
   const month = monthOf(today);
   const paid = duesPaid(shift, month);
   const chipIns = chipInsForMonth(shift, month);
-  const isTreasurer = data.meId === shift.treasurerId;
   const set = (patch: Partial<Shift>) => updateShift((s) => ({ ...s, ...patch }));
 
   const [duesText, setDuesText] = useState(centsToInput(shift.monthlyDues));
