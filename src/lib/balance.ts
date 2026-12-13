@@ -74,14 +74,11 @@ export function totalOwed(shift: Shift): Map<MemberId, Cents> {
   return new Map(shift.members.map((m) => [m.id, (prior.get(m.id) ?? 0) + (now.get(m.id) ?? 0)]));
 }
 
-/**
- * The treasurer sets what someone owes in all (earlier shifts included). Saved on this shift
- * as the difference; totals need confirming again.
- */
+/** The treasurer sets what someone owes for this shift. Saved as the difference; totals need confirming again. */
 export function setOwed(shift: Shift, memberId: MemberId, target: Cents, id: string, today: string): Shift {
   const t = shift.tour;
   if (!t) return shift;
-  const diff = target - (totalOwed(shift).get(memberId) ?? 0);
+  const diff = target - (shiftOwed(shift).get(memberId) ?? 0);
   if (!diff) return shift;
   return {
     ...shift,

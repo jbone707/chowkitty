@@ -9,6 +9,11 @@ export function formatMoney(cents: Cents): string {
   return "$" + dollars.toLocaleString("en-US") + "." + rest;
 }
 
+/** A balance with its sign: what someone owes shows as -$12.50 (James, 2026-12-13). */
+export function formatSigned(cents: Cents): string {
+  return (cents < 0 ? "-" : "") + formatMoney(cents);
+}
+
 /** Whole dollars, for big yearly figures: "$13,980". */
 export function formatMoneyRounded(cents: Cents): string {
   return "$" + Math.round(Math.abs(cents) / 100).toLocaleString("en-US");

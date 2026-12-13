@@ -79,14 +79,14 @@ export function App() {
         {route === "more" && <MoreMenu />}
         {route === "settings" && <Settings />}
         {route === "receipt" && <AddReceipt onSaved={setToast} />}
-        {route === "settle" && <SettleUp />}
+        {route === "settle" && (isTreasurer ? <SettleUp /> : <Home />)}
         {route === "balance" && <Balance />}
         {route === "kitty" && <Kitty />}
         {route === "crew" && <Crew />}
         {route === "wrap-up" && <WrapUp />}
       </main>
       <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${isTreasurer ? 4 : 3}, minmax(0, 1fr))` }}>
-        {TABS.filter((t) => (t.route === "run" || t.route === "balance" ? isTreasurer : t.route === "settle" ? !isTreasurer : true)).map((t) => {
+        {TABS.filter((t) => (t.route === "run" || t.route === "balance" ? isTreasurer : t.route === "settle" ? false : true)).map((t) => {
           const label = t.label;
           const on = route === t.route || (t.also ?? []).includes(route);
           return (

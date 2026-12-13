@@ -527,9 +527,16 @@ describe("running totals: regulars who don't pay every shift", () => {
     const net = netBalances(closed);
     for (const id of ["a", "b", "c"]) expect(totalOwed(closed).get(id)).toBe(-(net.get(id) ?? 0));
   });
-  it("the treasurer types someone's whole amount, earlier shifts included", () => {
+  it("the treasurer types this shift's amount; earlier shifts stay as they were", () => {
     const s = setOwed(twoShifts(false), "b", 1500, "adj", "2026-12-13");
-    expect(totalOwed(s).get("b")).toBe(1500);
+    expect(shiftOwed(s).get("b")).toBe(1500);
+    expect(priorOwed(s).get("b")).toBe(1000);
+  });
+  it("paying an earlier shift on the month tab lowers only what's carried", () => {
+    let s = twoShifts(false);
+    s = pay(s, "b", "kitty", 1000, "tab:2026-12");
+    expect(priorOwed(s).get("b")).toBe(0);
+    expect(shiftOwed(s).get("b")).toBe(1000);
   });
 });
 

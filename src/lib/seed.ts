@@ -5,7 +5,7 @@ import { crewCheck, mainShopper, mealShares } from "./ledger";
 import type { AppData, CalendarDate, Contribution, Cents, Meal, Member, MemberId, Settlement, Shift, Tour } from "./types";
 
 /** Bump when the demo changes enough that old preview saves should be replaced (3: a month of shifts). */
-export const DEMO_VERSION = 3;
+export const DEMO_VERSION = 4;
 
 // Fictional demo crew. Every name here is made up.
 

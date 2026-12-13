@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { centsToInput, formatDate, formatMoney, formatMonth, monthOf, parseMoney } from "../lib/format";
+import { centsToInput, formatDate, formatMoney, formatMonth, formatSigned, monthOf, parseMoney } from "../lib/format";
 import { crewCheck, duesPaid, kittySummary, mealShares } from "../lib/ledger";
-import { coverTabs, owedReasons, priorOwed, setOwed, shiftSpent, totalOwed } from "../lib/balance";
+import { coverTabs, owedReasons, priorOwed, setOwed, shiftOwed, shiftSpent } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { go, usePageTitle } from "../lib/route";
 import { CalendarIcon } from "../components/icons";
@@ -29,12 +29,10 @@ export function Balance() {
   }
 
   const confirmed = !!tour?.totalsConfirmed;
-  // Everything still owed: regulars' running totals (earlier shifts carry over) and anyone not on the shift.
-  const totals = totalOwed(shift);
-  const prior = priorOwed(shift);
+  // Still owed for this shift: regulars' shift amounts and anyone not on the shift.
+  // Regulars' unpaid earlier shifts are on This Month (James, 2026-12-13).
   const coversOwe = coverTabs(shift).reduce((a, t) => a + t.amount, 0);
-  const stillOwed = tour ? [...totals.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0) + coversOwe : 0;
-  const carriedOwed = shift.members.reduce((a, m) => a + Math.min(Math.max(0, prior.get(m.id) ?? 0), Math.max(0, totals.get(m.id) ?? 0)), 0);
+  const stillOwed = tour ? [...shiftOwed(shift).values()].filter((v) => v > 0).reduce((a, v) => a + v, 0) + coversOwe : 0;
   const confirm = (v: boolean) => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, totalsConfirmed: v } }));
 
   return (
@@ -66,11 +64,8 @@ export function Balance() {
         )}
         {!monthly && tour && (
           <div style={{ gridColumn: "1 / -1", borderTop: "1px solid var(--line-soft)", paddingTop: 10, display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <div>
-              <div className="eyebrow">Still owed</div>
-              {carriedOwed > 0 && <div className="small">{formatMoney(carriedOwed)} of it from earlier shifts</div>}
-            </div>
-            <div className="big num" style={{ fontSize: 22, color: stillOwed ? "var(--red)" : "var(--green-ink)" }}>{formatMoney(stillOwed)}</div>
+            <div className="eyebrow">Still owed this shift</div>
+            <div className="big num" style={{ fontSize: 22, color: stillOwed ? "var(--red)" : "var(--green-ink)" }}>{formatSigned(-stillOwed)}</div>
           </div>
         )}
       </section>
@@ -145,7 +140,7 @@ function PayRow({ name, amount, owedBack, paid, paidAmount, paidLabel, onSave, o
             aria-label={`${name} ${owedBack ? "is owed" : "owes"} ${formatMoney(amount)}${onSave ? ". Change" : ""}`}
             onClick={() => { setEditing(true); setText(centsToInput(amount)); setErr(""); }}
             style={{ color: amount === 0 ? "var(--muted)" : owedBack ? "var(--green-ink)" : "var(--red)", fontWeight: 700, minHeight: 44 }}>
-            {amount === 0 ? "even" : formatMoney(amount)}
+            {amount === 0 ? "even" : owedBack ? formatMoney(amount) : formatSigned(-amount)}
           </button>
           {amount > 0 && !noButton && !choosing && !splitting && (
             <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} aria-expanded={choices ? false : undefined}
@@ -213,17 +208,10 @@ function ShiftList() {
 function ShiftRows() {
   const { shift, today, updateShift } = useStore();
   const tour = shift.tour!;
-  // Running totals: regulars don't pay every shift, so what they owe carries over.
-  const owed = totalOwed(shift);
-  const prior = priorOwed(shift);
+  // This shift only. What regulars didn't pay on earlier shifts is on This Month.
+  const owed = shiftOwed(shift);
   const why = owedReasons(shift);
-  const carriedNote = (id: MemberId, back: boolean) => {
-    const c = prior.get(id) ?? 0;
-    const v = owed.get(id) ?? 0;
-    if (back ? c < 0 && v < 0 : c > 0 && v > 0) return `${formatMoney(Math.min(Math.abs(c), Math.abs(v)))} from earlier shifts`;
-    return undefined;
-  };
-  const noteFor = (id: MemberId, back: boolean, extra?: string) => [carriedNote(id, back), extra ?? why.get(id)].filter(Boolean).join(" · ") || undefined;
+  const noteFor = (id: MemberId, _back: boolean, extra?: string) => extra ?? why.get(id);
   // People who still owe (or are owed) on top, paid and even below. Sorted when the screen
   // opens, so rows don't jump while the treasurer taps down the list.
   const [order] = useState(() => [...shift.members].sort((a, b) => rank(owed.get(a.id) ?? 0) - rank(owed.get(b.id) ?? 0)).map((m) => m.id));
@@ -331,7 +319,7 @@ function ShiftRows() {
           <div className="list">
             {tabs.map((t) => (
               <PayRow key={t.from + t.to} visitor={visitorTag} name={memberName(shift, t.from)} amount={t.amount} paid={false}
-                note={`Pays ${t.to === "kitty" ? "the kitty" : first(t.to)} · ${mealsEaten(t.from, t.dues)}${t.since < tour.start ? ` · since ${formatDate(t.since, today)}` : ""}`}
+                note={`${mealsEaten(t.from, t.dues)} · since ${t.since === today ? "today" : formatDate(t.since, today)}`}
                 onPaid={() => updateShift((s) => {
                   const batch = newId("pay");
                   return { ...s, settlements: [...s.settlements, ...t.dues.map((d, i) => ({ id: `${batch}~${i}`, date: today, from: d.from, to: d.to, amount: d.amount, mealId: d.mealId }))] };
@@ -348,14 +336,14 @@ function ShiftRows() {
           <div className="list">
             {paidCovers.map((g) => (
               <PayRow key={g.from + g.to} visitor={visitorTag} name={memberName(shift, g.from)} amount={g.amount} paid paidAmount={g.amount}
-                paidLabel={`Paid ${g.to === "kitty" ? "the kitty" : first(g.to)}`}
+                paidLabel="Paid"
                 onPaid={() => undefined} onUndo={() => updateShift((s) => ({ ...s, settlements: s.settlements.filter((y) => !g.ids.includes(y.id)) }))} />
             ))}
             {settledList.map(row)}
           </div>
         </>
       )}
-      <div className="small">Tap an amount to change it. Amounts include anything not paid from earlier shifts.</div>
+      <div className="small">Tap an amount to change it. Unpaid earlier shifts are on This Month.</div>
     </section>
   );
 }
@@ -369,7 +357,8 @@ function monthDues(shift: ReturnType<typeof useStore>["shift"], today: string) {
   const coverIds = [...new Set(shift.tour ? shift.tour.days.flatMap((d) => d.covers.map((c) => c.id)) : [])];
   const coverAmount = (id: MemberId) => shift.amountOverrides?.[`${tourId}|${id}`] ?? shift.coverPrice;
   const coverPaid = (id: MemberId) => shift.settlements.find((x) => x.tourId === tourId && x.from === id && x.to === "kitty");
-  const owedTotal = unpaid.reduce((a, m) => a + amountFor(m.id), 0) + coverIds.filter((id) => !coverPaid(id)).reduce((a, id) => a + coverAmount(id), 0);
+  const earlier = [...priorOwed(shift).values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
+  const owedTotal = earlier + unpaid.reduce((a, m) => a + amountFor(m.id), 0) + coverIds.filter((id) => !coverPaid(id)).reduce((a, id) => a + coverAmount(id), 0);
   return { month, paid, amountFor, coverIds, coverAmount, coverPaid, tourId, owedTotal };
 }
 
@@ -380,8 +369,8 @@ function MonthTop() {
   return (
     <div>
       <div className="eyebrow">Owed for {formatMonth(month).split(" ")[0]}</div>
-      <div className="big num" style={{ fontSize: 26 }}>{formatMoney(owedTotal)}</div>
-      <div className="small">still to come in</div>
+      <div className="big num" style={{ fontSize: 26, color: owedTotal ? "var(--red)" : undefined }}>{formatSigned(-owedTotal)}</div>
+      <div className="small">earlier shifts and dues</div>
     </div>
   );
 }
@@ -394,29 +383,33 @@ function MonthList() {
   const [order] = useState(() => [...shift.members].sort((a, b) => Number(paid.has(a.id)) - Number(paid.has(b.id))).map((m) => m.id));
   const ordered = stableOrder(shift.members, order);
   const dues = (id: MemberId) => shift.contributions.find((c) => c.kind === "dues" && c.month === month && c.memberId === id);
-  // Meal tabs: regulars don't pay every shift, so each one's running total, with what they ate and paid this month.
+  // Earlier shifts: regulars don't pay every shift, so what's left from shifts before this one
+  // shows here to mark paid (James, 2026-12-13). This shift's amounts are on This Shift.
   const isCrew = crewCheck(shift);
-  const totals = totalOwed(shift);
+  const prior = priorOwed(shift);
   const ate = (id: MemberId) => shift.meals.filter((m) => monthOf(m.date) === month && !m.kittyReimbursed && m.payer !== "kitty")
     .reduce((a, m) => a + (mealShares(m, isCrew).shares.get(id) ?? 0), 0);
   const paidIn = (id: MemberId) => shift.settlements.filter((x) => x.from === id && monthOf(x.date) === month).reduce((a, x) => a + x.amount, 0);
-  const [tabOrder] = useState(() => [...shift.members].sort((a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0)).map((m) => m.id));
+  const tabId = `tab:${month}`;
+  const [tabOrder] = useState(() => [...shift.members].sort((a, b) => (prior.get(b.id) ?? 0) - (prior.get(a.id) ?? 0)).map((m) => m.id));
+  const tabPay = (from: MemberId, to: MemberId, amount: Cents) =>
+    updateShift((s) => ({ ...s, settlements: [...s.settlements, { id: newId("pay"), date: today, from, to, amount, tourId: tabId }] }));
+  const tabUndo = (id: MemberId) => updateShift((s) => {
+    const last = [...s.settlements].reverse().find((x) => x.tourId === tabId && (x.from === id || x.to === id));
+    return last ? { ...s, settlements: s.settlements.filter((x) => x !== last) } : s;
+  });
   return (
     <section aria-labelledby="mon-h" className="stack" style={{ gap: 8 }}>
-      <h2 className="eyebrow" style={{ margin: 0 }}>Meal tabs, all shifts</h2>
+      <h2 className="eyebrow" style={{ margin: 0 }}>Unpaid from earlier shifts</h2>
       <div className="list">
         {stableOrder(shift.members, tabOrder).map((m) => {
-          const v = totals.get(m.id) ?? 0;
+          const v = prior.get(m.id) ?? 0;
+          const settled = shift.settlements.filter((x) => x.tourId === tabId && (x.from === m.id || x.to === m.id));
           return (
-            <div key={m.id} className="row" style={{ padding: "8px 14px", minHeight: 56 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{m.name}</div>
-                <div className="small">Ate {formatMoney(ate(m.id))} · paid {formatMoney(paidIn(m.id))} in {formatMonth(month).split(" ")[0]}</div>
-              </div>
-              <div className="num" style={{ fontWeight: 700, color: v > 0 ? "var(--red)" : v < 0 ? "var(--green-ink)" : "var(--muted)" }}>
-                {v > 0 ? `owes ${formatMoney(v)}` : v < 0 ? `owed ${formatMoney(-v)}` : "even"}
-              </div>
-            </div>
+            <PayRow key={m.id} name={m.name} amount={Math.abs(v)} owedBack={v < 0}
+              paid={v === 0 && settled.length > 0} paidAmount={settled.reduce((a, x) => a + x.amount, 0)}
+              note={`Ate ${formatMoney(ate(m.id))} · paid ${formatMoney(paidIn(m.id))} in ${formatMonth(month).split(" ")[0]}`}
+              onPaid={() => (v > 0 ? tabPay(m.id, "kitty", v) : tabPay("kitty", m.id, -v))} onUndo={() => tabUndo(m.id)} />
           );
         })}
       </div>

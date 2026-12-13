@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { centsToInput, formatDate, formatLongDate, formatMoney, mealKindLabel, parseMoney, plural } from "../lib/format";
+import { centsToInput, formatSigned, formatDate, formatLongDate, formatMoney, mealKindLabel, parseMoney, plural } from "../lib/format";
 import { guestDues, netBalances, suggestTransfers } from "../lib/ledger";
 import { More } from "../components/More";
 import { priorOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, shiftCook, startTour } from "../lib/tour";
-import { go, href, usePageTitle } from "../lib/route";
+import { go, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { Meal, PlannedMeal } from "../lib/types";
 
@@ -66,20 +66,19 @@ export function Home() {
 
       {mine < 0 && !shift.tour?.totalsConfirmed && (
         <div className="quiet-link" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", cursor: "default" }}>
-          <span>You owe {formatMoney(mine)} so far{carriedLine}</span>
+          <span>You owe <span className="num" style={{ color: "var(--red)", fontWeight: 700 }}>{formatSigned(mine)}</span> so far{carriedLine}</span>
           <span className="small">Waiting for {shift.treasurerId === me ? "you" : memberName(shift, shift.treasurerId).split(" ")[0]} to confirm totals</span>
         </div>
       )}
       {((mine !== 0 && (mine > 0 || shift.tour?.totalsConfirmed)) || myDues.length > 0) && (
-        <a className="quiet-link" href={href("settle")} style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+        <div className="quiet-link" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)", cursor: "default" }}>
           <span>
-            {mine < 0 && shift.tour?.totalsConfirmed ? `You owe ${formatMoney(mine)}. ${payWho}` : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
+            {mine < 0 && shift.tour?.totalsConfirmed ? <>You owe <span className="num" style={{ color: "var(--red)", fontWeight: 700 }}>{formatSigned(mine)}</span>. {payWho}</> : mine > 0 ? `You're owed ${formatMoney(mine)}` : ""}
             {(mine > 0 || (mine < 0 && shift.tour?.totalsConfirmed)) && myDues.length > 0 ? " · " : ""}
             {myDues.length > 0 && `${plural(myDues.length, "cover")} owe you`}
             {mine < 0 && shift.tour?.totalsConfirmed && carriedLine}
           </span>
-          <span className="link-btn" style={{ padding: 0, minHeight: 0 }}>Settle up</span>
-        </a>
+        </div>
       )}
 
       {rollDue && next && isTreasurer ? (
@@ -99,9 +98,7 @@ export function Home() {
           <div className="big" style={{ fontSize: 20 }}>That's the shift.</div>
           <div className="small" style={{ marginTop: 4 }}>
             {plural(tour.meals.filter((m) => m.status === "done").length, "meal")} logged.
-            {shift.settleMode === "tab" && shift.tabEvery === "shift" ? " Time to settle the tab." : ""}
           </div>
-          <a className="btn" href={href("settle")} style={{ width: "100%", marginTop: 12 }}>Settle up</a>
           {isTreasurer && (
             <button className="btn primary" style={{ width: "100%", marginTop: 8 }}
               onClick={() => updateShift((s) => ({ ...s, tour: startTour(s, today, newId("tour")) }))}>
@@ -246,9 +243,9 @@ function MealRow({ meal, cook, isNext }: { meal: PlannedMeal; cook: string | nul
         {meal.menu && <div className="small" style={{ marginTop: 2 }}>{meal.menu}</div>}
         {meal.requests?.length ? <div className="small" style={{ marginTop: 2 }}>Requested: {[...new Set(meal.requests.map((r) => shift.meals.find((m) => m.id === r.mealId)?.title))].join(", ")}</div> : null}
         {dues.map((d) => (
-          <a key={d.from} href={href("settle")} className="small owes" style={{ display: "block", marginTop: 2, fontWeight: 600 }}>
+          <div key={d.from} className="small owes" style={{ marginTop: 2, fontWeight: 600 }}>
             Due today: {memberName(shift, d.from)} pays {memberName(shift, d.to)} {formatMoney(d.amount)}
-          </a>
+          </div>
         ))}
       </div>
       {logged && logged.cook && !logged.vendored && <Heart meal={logged} />}
