@@ -120,7 +120,7 @@ function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUn
             aria-label={`${name} ${owedBack ? "is owed" : "owes"} ${formatMoney(amount)}${onSave ? ". Change" : ""}`}
             onClick={() => { setEditing(true); setText(centsToInput(amount)); setErr(""); }}
             style={{ color: amount === 0 ? "var(--muted)" : owedBack ? "var(--green-ink)" : "var(--red)", fontWeight: 700, minHeight: 44 }}>
-            {amount === 0 ? "even" : `${owedBack ? "is owed " : ""}${formatMoney(amount)}`}
+            {amount === 0 ? "even" : formatMoney(amount)}
           </button>
           {amount > 0 && !noButton && <button type="button" className="btn" style={{ minHeight: 40, padding: "0 12px" }} onClick={onPaid}>{owedBack ? "Paid back" : "Mark paid"}</button>}
         </div>
@@ -148,7 +148,11 @@ function ShiftList() {
   // People who still owe (or are owed) on top, paid and even below. Sorted when the screen
   // opens, so rows don't jump while the treasurer taps down the list.
   const [order] = useState(() => [...shift.members].sort((a, b) => rank(owed.get(a.id) ?? 0) - rank(owed.get(b.id) ?? 0)).map((m) => m.id));
-  const ordered = stableOrder(shift.members, order);
+  // Shoppers waiting to be paid back get their own section on top (James: "needs reimbursement").
+  const [backIds] = useState(() => new Set(shift.members.filter((m) => (owed.get(m.id) ?? 0) < 0).map((m) => m.id)));
+  const isBack = (id: MemberId) => backIds.has(id) || (owed.get(id) ?? 0) < 0;
+  const ordered = stableOrder(shift.members, order).filter((m) => !isBack(m.id));
+  const backList = stableOrder(shift.members, order).filter((m) => isBack(m.id));
   const totalOwed = [...owed.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
   const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
@@ -169,15 +173,7 @@ function ShiftList() {
     return last ? { ...s, settlements: s.settlements.filter((x) => x !== last) } : s;
   });
 
-  return (
-    <section aria-labelledby="owe-h" className="stack" style={{ gap: 8 }}>
-      <div className="section-head">
-        <h2 id="owe-h" className="eyebrow" style={{ margin: 0 }}>Owed for this shift</h2>
-        <span className="small num" style={{ fontWeight: 700 }}>{formatMoney(totalOwed)} still owed</span>
-      </div>
-      {direct && <div className="small" style={{ marginTop: -4 }}>Payments go straight to the cook. The kitty isn't touched.</div>}
-      <div className="list">
-        {ordered.map((m) => {
+  const row = (m: (typeof shift.members)[number]) => {
           const v = owed.get(m.id) ?? 0;
           if (direct && v > 0) {
             const to = directPays.filter((t) => t.from === m.id);
@@ -189,7 +185,7 @@ function ShiftList() {
             ));
           }
           if (direct && v < 0) {
-            return <PayRow key={m.id} name={m.name} amount={-v} owedBack paid={false} onPaid={() => undefined} onUndo={() => undefined} noButton note="gets it from the crew" />;
+            return <PayRow key={m.id} name={m.name} amount={-v} owedBack paid={false} onPaid={() => undefined} onUndo={() => undefined} noButton note="the crew pays them directly" />;
           }
           const p = pays(m.id);
           const paid = v === 0 && p.length > 0;
@@ -199,9 +195,25 @@ function ShiftList() {
               onSave={(n) => updateShift((s) => setOwed(s, m.id, v < 0 ? -n : n, newId("adjust"), today))}
               onPaid={() => markPaid(m.id, v)} onUndo={() => undo(m.id)} />
           );
-        })}
+  };
+
+  return (
+    <section aria-labelledby="owe-h" className="stack" style={{ gap: 8 }}>
+      {backList.length > 0 && (
+        <>
+          <h2 className="eyebrow" style={{ margin: 0 }}>Needs reimbursement</h2>
+          <div className="list">{backList.map(row)}</div>
+        </>
+      )}
+      <div className="section-head">
+        <h2 id="owe-h" className="eyebrow" style={{ margin: backList.length ? "10px 0 0" : 0 }}>Owed for this shift</h2>
+        <span className="small num" style={{ fontWeight: 700 }}>{formatMoney(totalOwed)} still owed</span>
       </div>
-      <div className="small">Tap an amount to change it. Shoppers show what they're owed back.</div>
+      {direct && <div className="small" style={{ marginTop: -4 }}>Payments go straight to the cook. The kitty isn't touched.</div>}
+      <div className="list">
+        {ordered.map(row)}
+      </div>
+      <div className="small">Tap an amount to change it.</div>
       {(covers.length > 0 || coversPaid.length > 0) && (
         <>
           <h2 className="eyebrow" style={{ margin: "10px 0 0" }}>Overtime and trades (pay the shopper today)</h2>

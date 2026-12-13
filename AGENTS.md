@@ -79,7 +79,7 @@ Each shift at each station has its own kitty and one treasurer.
   go" (`payThrough`): Through the kitty (default; crew pay the kitty, it pays shoppers back) or
   Straight to the cook (rows read "Mike pays Tina", kitty untouched). Settlements carry `tourId`;
   dues paid add a contribution. Me and Settle Up tell each person who to pay. A row whose amount
-  differs says why ("ate 3 of 5 meals", "amount changed by hand"). Unpaid people sort to the top when the screen opens (no jumping mid-tap). Leftover pennies rotate across
+  differs says why ("ate 3 of 5 meals", "amount changed by hand"). Shoppers waiting to be paid back sit in their own "Needs reimbursement" section on top (James chose that word, overriding the glossary here). Unpaid people sort to the top when the screen opens (no jumping mid-tap). Leftover pennies rotate across
   the shift's meals (`pennyStart`), so everyone ends within a cent. Top: kitty overall plus this shift.
   A toggle up top switches This Shift / This Month (starts on the one that fits the settle
   mode); a Calendar button opens the shift calendar for another day. Current shift: every crew name with what they owe for this shift (logged meals plus receipts on
