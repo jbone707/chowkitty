@@ -19,4 +19,4 @@ Parked: Stripe, chowkitty.com hookup (v2).
    in on the preview and runs Station 5 A Shift as treasurer (PR from
    `claude/project-thread-n9idl3`). Left: two-phone walk on the preview; Resend on chowkitty.com
    so invites reach people outside the Supabase team. 0003 (find people by name, general invite)
-   built and tested locally; James runs it next.
+   applied 2026-12-13 by James, checked read-only (hash c052ea6c0b83), search tried on the preview.
