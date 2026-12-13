@@ -146,3 +146,4 @@ wrap-up. Say "pays them back", not "reimburse", on screen.
 - Covers pay per meal they're here for (coverPrice / coverMeals): $20 on a two-meal day, $30 on a three-meal day. Empty meals = old whole-shift amount.
 - Covers pay the cook; once paid, the cook owes that cash to the kitty ("Includes $X from covers to turn in").
 - Two sample stations: More > Crew > Saved on this phone > Sample station (Split the receipts / $50 a shift).
+- More (James, 2026-12-13): "Crew and cook rotation" removed. Rotation lives on Run Shift and Me. The crew list, Add someone and Co-treasurers are a Crew section at the bottom of Settings. View-as and the sample-station switcher are under More > Preview tools (everyone sees it, so crew view can switch back).

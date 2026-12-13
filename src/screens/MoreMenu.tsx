@@ -10,9 +10,11 @@ export function MoreMenu() {
   const links: { route: Route; label: string; show: boolean }[] = [
     // Treasurers have all of this on Balance now (James, 2026-12-13). Crew still see it if allowed.
     { route: "kitty", label: "Kitty", show: seesKitty && !isTreasurer },
-    { route: "crew", label: "Crew and cook rotation", show: true },
+
     { route: "wrap-up", label: `${yearOf(today)} Wrap-Up`, show: true },
     { route: "settings", label: "Settings", show: isTreasurer },
+    // Preview-only: view as someone else, switch sample station (James, 2026-12-13).
+    { route: "crew", label: "Preview tools", show: true },
   ];
   return (
     <div className="stack">

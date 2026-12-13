@@ -1,17 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { formatDate, initials, yearOf } from "../lib/format";
+import { formatDate, initials } from "../lib/format";
 import { activeCoTreasurers } from "../lib/roles";
 import { newId } from "../lib/ids";
-import { rotationView, tourComplete, tourCooks } from "../lib/tour";
-import { makeNext, skipNext, syncRotation } from "../lib/rotation";
-import { cookCounts } from "../lib/wrapup";
+import { syncRotation } from "../lib/rotation";
 import { usePageTitle } from "../lib/route";
 import { More } from "../components/More";
 import { memberName, useStore } from "../lib/store";
 
-export function Crew() {
+/**
+ * The crew list, adding people and co-treasurers: on Settings now (James, 2026-12-13).
+ * The cook rotation lives on Run Shift and Me. Preview-only tools have their own page.
+ */
+export function Crew({ part }: { part: "people" | "preview" }) {
   const { shift, data, today, isTreasurer, isMain, updateShift, setData, resetDemo } = useStore();
-  usePageTitle("Crew");
+  usePageTitle(part === "preview" ? "Preview tools" : "Settings");
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [nameErr, setNameErr] = useState("");
@@ -21,7 +23,6 @@ export function Crew() {
   const [coErr, setCoErr] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const cooked = cookCounts(shift, yearOf(today));
 
   function addMember(e: FormEvent) {
     e.preventDefault();
@@ -60,50 +61,11 @@ export function Crew() {
     setCoEnds("never");
   }
 
-
-  // This shift's cook stays on top until the shift is done, then moves to the bottom.
-  const rotation = rotationView(shift);
-  const cooking = shift.tour && !tourComplete(shift.tour) ? tourCooks(shift, shift.tour).filter((id) => !(shift.tour!.rotated ?? []).includes(id)) : [];
-  const upNext = rotation.find((id) => !cooking.includes(id));
-  const rotationRow = (id: string, i: number) => (
-    <div className="row" key={id} style={{ padding: "10px 14px", justifyContent: "flex-start" }}>
-      <div className="num small" style={{ width: 20, fontWeight: 700, fontSize: 13 }}>{i + 1}</div>
-      <div style={{ flex: 1, fontWeight: 500 }}>{memberName(shift, id)}{id === data.meId ? " (you)" : ""}</div>
-      <div className="small num">{cooked.get(id) ?? 0} cooked</div>
-      {cooking.includes(id) ? <span className="badge">Cooking</span> : id === upNext ? <span className="badge">Up next</span> : isTreasurer && (
-        <button className="link-btn" style={{ fontSize: 13 }} onClick={() => updateShift((s) => ({ ...s, rotation: makeNext(s.rotation, id) }))}>
-          Make next
-        </button>
-      )}
-    </div>
-  );
-
-  return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div>
-        <h1>{shift.name} Crew</h1>
-        <p className="lede">{shift.station} · Treasurer: {memberName(shift, shift.treasurerId)}</p>
-      </div>
-
-      <section aria-labelledby="rot-h">
-        <div className="section-head">
-          <h2 id="rot-h" className="eyebrow" style={{ margin: 0 }}>Who cooks next</h2>
-          {isTreasurer && shift.rotation.length > 1 && (
-            <button className="link-btn" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
-          )}
-        </div>
-        <div className="list">{rotation.slice(0, 3).map(rotationRow)}</div>
-      </section>
-
-      <div>
-        {shift.rotation.length > 3 && (
-          <More label="Full cook rotation">
-            <div className="list">{rotation.map(rotationRow).slice(3)}</div>
-            <div className="small" style={{ marginTop: 6 }}>
-              Times cooked this year. The cook stays on top until the shift is done, then moves to the bottom. Vendored meals leave the rotation alone.
-            </div>
-          </More>
-        )}
+  if (part === "people") {
+    return (
+      <section aria-labelledby="crew-h" className="stack" style={{ gap: 10 }}>
+        <h2 id="crew-h" className="eyebrow" style={{ margin: 0 }}>Crew</h2>
+        <div>
         <More label={`Everyone on ${shift.name} (${shift.members.length})`}>
           <div className="list">
             {shift.members.map((m) => (
@@ -189,6 +151,18 @@ export function Crew() {
           </More>
         )}
 
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="stack" style={{ gap: 20 }}>
+      <div>
+        <h1>Preview tools</h1>
+        <p className="lede">Only for trying out the app before crew accounts.</p>
+      </div>
+      <div>
         <More label="Try another view">
           <div className="card form-card">
             <div className="small">

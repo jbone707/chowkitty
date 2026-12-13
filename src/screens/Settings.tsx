@@ -5,6 +5,7 @@ import { useStore } from "../lib/store";
 import type { MealKind, Shift } from "../lib/types";
 import { chargesForDay } from "../lib/tour";
 import { newId } from "../lib/ids";
+import { Crew } from "./Crew";
 
 function withCharges(s: Shift): Shift {
   const tour = s.tour;
@@ -184,6 +185,9 @@ export function Settings() {
           </div>
         </div>
       </section>
+
+      {/* Crew list, adding people and co-treasurers moved here from More (James, 2026-12-13). */}
+      <Crew part="people" />
     </div>
   );
 }

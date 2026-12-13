@@ -82,7 +82,7 @@ export function App() {
         {route === "settle" && (isTreasurer ? <SettleUp /> : <Home />)}
         {route === "balance" && <Balance />}
         {route === "kitty" && (isTreasurer ? <Balance /> : <Kitty />)}
-        {route === "crew" && <Crew />}
+        {route === "crew" && <Crew part="preview" />}
         {route === "wrap-up" && <WrapUp />}
       </main>
       <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${isTreasurer ? 4 : 3}, minmax(0, 1fr))` }}>
