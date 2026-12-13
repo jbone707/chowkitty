@@ -82,7 +82,7 @@ export async function turnOff(): Promise<void> {
   await sub.unsubscribe();
 }
 
-type Ask = { kind: "owe"; memberIds: MemberId[] } | { kind: "claim"; settlementId: string } | { kind: "nudge"; memberIds: MemberId[] };
+type Ask = { kind: "owe"; memberIds: MemberId[] } | { kind: "claim"; settlementId: string } | { kind: "nudge"; memberIds: MemberId[] } | { kind: "test" };
 
 /** Ask the server to send a reminder. "sent" when at least one phone got it. Never throws. */
 async function ask(shiftId: string, body: Ask): Promise<"sent" | "none"> {
@@ -107,3 +107,5 @@ export const sendNudge = (shiftId: string, memberId: MemberId) => ask(shiftId, {
 export const sendOwe = (shiftId: string, memberIds: MemberId[]) => ask(shiftId, { kind: "owe", memberIds });
 /** "I paid": ask the person paid to confirm. */
 export const sendClaim = (shiftId: string, settlementId: string) => ask(shiftId, { kind: "claim", settlementId });
+/** A test reminder to every phone where I turned reminders on. */
+export const sendTest = (shiftId: string) => ask(shiftId, { kind: "test" });

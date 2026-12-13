@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { pushState, turnOff, turnOn, type PushState } from "../lib/push";
+import { useCloud } from "../lib/cloudStore";
+import { pushState, sendTest, turnOff, turnOn, type PushState } from "../lib/push";
 
 const HIDE = "chowkitty:push-card-hidden";
 
@@ -11,6 +12,8 @@ export function PushCard({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<PushState | "checking">("checking");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [test, setTest] = useState<"" | "sending" | "sent" | "none">("");
+  const cloud = useCloud();
   const [hidden, setHidden] = useState(() => {
     try {
       return compact && localStorage.getItem(HIDE) === "1";
@@ -66,6 +69,16 @@ export function PushCard({ compact = false }: { compact?: boolean }) {
       ) : state === "on" ? (
         <div className="stack" style={{ gap: 6, marginTop: 4 }}>
           <div className="small" style={{ color: "var(--green-ink)", fontWeight: 700 }}>✓ On for this phone</div>
+          {cloud && (
+            <>
+              <button type="button" className="btn" style={{ width: "100%", height: 44 }} disabled={test === "sending"}
+                onClick={() => { setTest("sending"); void sendTest(cloud.shiftId).then((r) => setTest(r)); }}>
+                {test === "sending" ? "Sending" : "Send a test"}
+              </button>
+              {test === "sent" && <div className="small" role="status">Sent to every phone where you turned reminders on. It can take a few seconds.</div>}
+              {test === "none" && <div className="small" role="alert">Couldn't send a test. Check your signal and try again.</div>}
+            </>
+          )}
           <button type="button" className="link-btn muted" style={{ padding: 0, alignSelf: "flex-start" }}
             onClick={() => void turnOff().then(() => setState("off"))}>Turn off on this phone</button>
         </div>

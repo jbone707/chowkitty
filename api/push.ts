@@ -26,7 +26,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return json({ error: "Something went wrong. Try again." }, 400);
   }
-  if (!body.shiftId || !["owe", "claim", "nudge"].includes(body.kind)) return json({ error: "Something went wrong. Try again." }, 400);
+  if (!body.shiftId || !["owe", "claim", "nudge", "test"].includes(body.kind)) return json({ error: "Something went wrong. Try again." }, 400);
 
   const db = createClient(url, key, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
   const { data: user } = await db.auth.getUser(token);
