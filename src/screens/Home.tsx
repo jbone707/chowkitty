@@ -237,7 +237,7 @@ function NextMeal({ meal, cook }: { meal: PlannedMeal; cook: string | null }) {
   const confirmed = !!shift.tour?.cookConfirmed;
   // The cook gets menus and receipts once confirmed, by the treasurer or by tapping "I'm cooking".
   const isCook = confirmed && cook === me;
-  const claim = () => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, cook: me, cookConfirmed: true, guestCook: false } }));
+  const claim = () => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, cooks: s.tour.cooks.map((c, i) => (i === 0 ? me : c)), cookConfirmed: true } }));
   const kind = meal.kind;
   const so = receiptsTotal(meal);
   const [editing, setEditing] = useState(false);

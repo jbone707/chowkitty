@@ -54,6 +54,9 @@ Each shift at each station has its own kitty and one treasurer.
   One cook for the whole shift (2026-12-13, James); the rotation moves once per shift. The
   treasurer confirms the cook (or the cook taps "I'm cooking"); only then can the cook add menus
   and receipts. Someone else can take one meal by tapping that meal; no big Change buttons.
+  Who's Cooking has Day 1 / Day 2 tabs (day 2 defaults to day 1's cook). The list is the rotation,
+  next up on top; the treasurer drags to reorder (pointer events, works by touch) or uses arrow
+  keys. A first-day person joins the rotation (top by default) until the treasurer takes them off.
   The cook is the shopper; anyone adds a "picked something up" receipt. The cook can add the menu;
   crew can heart past meals and ask that cook for one. The treasurer closes out each meal.
 - **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their

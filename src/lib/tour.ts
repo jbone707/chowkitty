@@ -14,7 +14,7 @@ export function startTour(shift: Shift, start: CalendarDate, id: string): Tour {
   const meals: PlannedMeal[] = shift.plan.flatMap((kinds, day) =>
     kinds.map((kind, i) => ({ id: `${id}_${day}_${i}`, day, kind, cook: null, receipts: [], status: "open" as const })),
   );
-  return { id, start, days, meals, cook: null, cookConfirmed: false };
+  return { id, start, days, meals, cooks: days.map(() => null), cookConfirmed: false };
 }
 
 export const dayDate = (tour: Tour, day: number): CalendarDate => addDays(tour.start, day);
@@ -34,16 +34,17 @@ export const inRotation = (shift: Shift, id: MemberId) => shift.rotation.include
  * is here on day 1. A regular who is off keeps their place at the top, and the
  * cover working for them is never asked.
  */
-export function shiftCook(shift: Shift, tour: Tour): MemberId | null {
-  if (tour.cook) return tour.cook;
+export function shiftCook(shift: Shift, tour: Tour, day = 0): MemberId | null {
+  const picked = tour.cooks[day];
+  if (picked) return picked;
+  if (day > 0) return shiftCook(shift, tour, 0);
   const here = new Set(peopleHere(shift, tour, 0));
   return shift.rotation.find((id) => here.has(id)) ?? null;
 }
 
 /** Who cooks each meal: the shift's cook, unless someone else is down for that one meal. */
 export function resolveCooks(shift: Shift, tour: Tour): Map<string, MemberId | null> {
-  const cook = shiftCook(shift, tour);
-  return new Map(tour.meals.map((m) => [m.id, m.cook ?? cook]));
+  return new Map(tour.meals.map((m) => [m.id, m.cook ?? shiftCook(shift, tour, m.day)]));
 }
 
 /** Can this person add the menu and receipts as the cook? Only once the cook is confirmed. */
@@ -88,4 +89,12 @@ export function chargesForDay(shift: Shift, tour: Tour, day: number, newId: () =
       to: crew ? "kitty" : prev?.to ?? null,
     };
   }).filter((c) => c.amount > 0 || c.manual);
+}
+
+/** Move one person in a list to a new position (drag and drop). */
+export function moveTo<T>(list: T[], from: number, to: number): T[] {
+  const out = list.slice();
+  const [x] = out.splice(from, 1);
+  out.splice(Math.max(0, Math.min(out.length, to)), 0, x);
+  return out;
 }

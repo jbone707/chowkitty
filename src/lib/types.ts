@@ -130,14 +130,15 @@ export interface TourDay {
 export interface Tour {
   id: string;
   start: CalendarDate;
-  /** One cook for the whole shift. Null until picked: the rotation suggests someone. */
-  cook: MemberId | null;
-  /** The treasurer confirmed the cook, or the cook tapped "I'm cooking". Unlocks menus and receipts. */
+  /**
+   * The cook for each day. Day 1 null: the rotation suggests someone. A later
+   * day null: same cook as day 1. Guest cooks and covers aren't in the rotation.
+   */
+  cooks: (MemberId | null)[];
+  /** The treasurer confirmed the cooks, or the cook tapped "I'm cooking". Unlocks menus and receipts. */
   cookConfirmed: boolean;
-  /** A rideout or someone's first day cooking the shift: the rotation stays put. */
-  guestCook?: boolean;
-  /** The rotation already moved for this shift (it moves once, when the first meal is logged). */
-  rotated?: boolean;
+  /** Who the rotation already moved for this shift. Each cook moves once, at their first logged meal. */
+  rotated?: MemberId[];
   days: TourDay[];
   meals: PlannedMeal[];
 }

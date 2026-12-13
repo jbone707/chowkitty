@@ -35,7 +35,8 @@ export function ControlPanel() {
   const roll = tour.days[day];
   const off = roll.here ? shift.members.filter((m) => !roll.here!.includes(m.id)) : [];
   const dues = guestDues(shift).filter((d) => d.date === dayDate(tour, day));
-  const confirm = () => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, cook, cookConfirmed: true } }));
+  const confirm = () => updateShift((s) => ({ ...s, tour: s.tour && { ...s.tour, cooks: s.tour.cooks.map((c, i) => (i === 0 ? c ?? cook : c)), cookConfirmed: true } }));
+  const day2 = tour.days.length > 1 ? shiftCook(shift, tour, 1) : null;
 
   return (
     <div className="stack-lg" style={{ gap: 22 }}>
@@ -50,9 +51,12 @@ export function ControlPanel() {
         <button type="button" style={{ ...quiet, display: "block", marginTop: 4 }} onClick={() => go("cook", "shift")} aria-label={`${cook ? memberName(shift, cook) : "Nobody"}. Pick someone else`}>
           <span className="big" style={{ fontSize: 24 }}>{cook ? memberName(shift, cook) : "Nobody yet"}</span>
         </button>
+        {tour.days.length > 1 && (
+          <div className="small" style={{ fontWeight: 600 }}>Day 1{day2 === cook ? " and day 2" : `, then ${day2 ? memberName(shift, day2) : "nobody"} on day 2`}</div>
+        )}
         <div className="small" style={{ marginTop: 2 }}>
           {tour.cookConfirmed
-            ? <span style={{ color: "var(--green-ink)", fontWeight: 600 }}>Confirmed{tour.guestCook ? ", guest cook" : ""}. They can add menus and receipts.</span>
+            ? <span style={{ color: "var(--green-ink)", fontWeight: 600 }}>Confirmed. They can add menus and receipts.</span>
             : "Up next in the rotation. Tap the name to pick someone else."}
         </div>
         {!tour.cookConfirmed && cook && (

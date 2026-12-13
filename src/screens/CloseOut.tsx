@@ -104,8 +104,8 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
     };
     // The rotation moves once per shift, for the shift's cook. A one-meal fill-in, a cover
     // or a guest cook never moves it, so the person whose turn it was stays on top.
-    const sc = shiftCook(shift, tour);
-    const counts = !tour.rotated && sc && !tour.guestCook && shift.rotation.includes(sc);
+    const sc = shiftCook(shift, tour, planned.day);
+    const counts = !planned.cook && sc && shift.rotation.includes(sc) && !(tour.rotated ?? []).includes(sc);
     updateShift((s) => ({
       ...s,
       meals: [meal, ...s.meals],
@@ -113,7 +113,7 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
       rotation: counts ? afterCooked(s.rotation, sc!) : s.rotation,
       // Covers on a set amount pay whoever bought the day's first meal.
       charges: s.charges.map((c) => (c.tourId === tour.id && c.day === planned.day && c.to === null ? { ...c, to: mainShopper(meal) } : c)),
-      tour: s.tour && { ...s.tour, rotated: s.tour.rotated || !!counts, meals: s.tour.meals.map((m) => (m.id === mealId ? { ...m, status: "done" as const, mealId: meal.id } : m)) },
+      tour: s.tour && { ...s.tour, rotated: counts ? [...(s.tour.rotated ?? []), sc!] : s.tour.rotated, meals: s.tour.meals.map((m) => (m.id === mealId ? { ...m, status: "done" as const, mealId: meal.id } : m)) },
     }));
     const due = nonCrew.length ? ` ${nonCrew.length === 1 ? memberName({ ...shift, guests: [...shift.guests, ...extras] }, nonCrew[0]) + " pays" : nonCrew.length + " non-crew pay"} ${memberName(shift, shopperTo)} today.` : "";
     onSaved(`${mealKindLabel(planned.kind)} logged.${setAmount ? ` The kitty pays ${shopperNames} back.` : ` ${formatMoney(crewShare)} a plate.`}${due}`);

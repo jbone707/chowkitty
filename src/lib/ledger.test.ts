@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guestDues, kittySummary, perDay, mealShares, mealTransfers, netBalances, splitShares, suggestTransfers } from "./ledger";
-import { chargesForDay, isConfirmedCook, resolveCooks, shiftCook, startTour } from "./tour";
+import { chargesForDay, isConfirmedCook, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
 import { cookCounts, yearWrapUp } from "./wrapup";
@@ -304,5 +304,19 @@ describe("set amount charges from roll call", () => {
     const c = setup("full");
     expect(c.filter((x) => x.memberId === "a").map((x) => x.amount)).toEqual([5000]);
     expect(c.filter((x) => x.memberId === "c").map((x) => x.amount)).toEqual([5000]);
+  });
+});
+
+describe("per-day cooks and reordering", () => {
+  it("day 2 is the same cook unless the treasurer picks someone", () => {
+    const s = shift([], { plan: [["dinner"], ["dinner"]] });
+    const t = startTour(s, "2026-12-12", "t");
+    expect(shiftCook(s, t, 1)).toBe("a");
+    t.cooks[1] = "b";
+    expect([...resolveCooks(s, t).values()]).toEqual(["a", "b"]);
+  });
+  it("drag and drop moves one person and keeps everyone else in order", () => {
+    expect(moveTo(["a", "b", "c", "d"], 3, 0)).toEqual(["d", "a", "b", "c"]);
+    expect(moveTo(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
   });
 });
