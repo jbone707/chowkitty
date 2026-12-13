@@ -88,3 +88,20 @@ export function initials(name: string): string {
     .map((w) => w[0]!.toUpperCase())
     .join("");
 }
+
+export const MEAL_KINDS = ["breakfast", "lunch", "dinner"] as const;
+
+/** "Breakfast", "Lunch" or "Dinner". */
+export function mealKindLabel(kind: (typeof MEAL_KINDS)[number]): string {
+  return kind[0].toUpperCase() + kind.slice(1);
+}
+
+/** A sensible default for the meal being cooked at this hour. */
+export function mealKindNow(hour: number = new Date().getHours()): (typeof MEAL_KINDS)[number] {
+  return hour < 10 ? "breakfast" : hour < 15 ? "lunch" : "dinner";
+}
+
+/** Sort key for open meals: oldest day first, then breakfast, lunch, dinner. */
+export function mealOrder(m: { date: string; kind: (typeof MEAL_KINDS)[number] }): string {
+  return m.date + MEAL_KINDS.indexOf(m.kind);
+}

@@ -46,6 +46,13 @@ Each shift at each station has its own kitty and one treasurer.
 - **Everyone sees the full cook rotation** (2026-12-13, James: "crew needs to see the full cooking
   rotation too"). Read-only for crew, with times cooked. The old `crewSeesRotation` setting is gone;
   only treasurers can Skip or Make next.
+- **"I'm cooking", receipts, meal types, fill-ins** (2026-12-13, James). Anyone taps "I'm cooking"
+  and picks Breakfast, Lunch or Dinner: that opens a meal for today and moves them to the bottom of
+  the rotation. Anyone adds receipts to an open meal (#receipt); each receipt adds to the total and
+  its shopper is paid back for that receipt alone. One receipt belongs to one meal. The treasurer
+  finishes the oldest open meal (who ate, save) or drops it. Each meal of each day is separate with
+  its own cook and who ate, so a 48 or a lunch-only fill-in just works. Fill-ins from other shifts
+  are added by name on a meal (`shift.guests`): they owe their share but are not crew.
 - **Cook rotation** (2026-12-12, James). The treasurer can pick anyone out of order (Make next);
   logging a meal moves only that cook to the bottom. Each name shows times cooked this year.
   A **vendored** meal (bought at a restaurant) is nobody's turn and leaves the rotation alone.

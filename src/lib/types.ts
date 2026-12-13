@@ -31,9 +31,13 @@ export interface Receipt {
   total: Cents;
 }
 
+/** Which meal of the day. People can join for just one, so each is its own meal. */
+export type MealKind = "breakfast" | "lunch" | "dinner";
+
 export interface Meal {
   id: string;
   date: CalendarDate;
+  kind?: MealKind;
   title: string;
   total: Cents;
   payer: Payer;
@@ -53,6 +57,31 @@ export interface Meal {
    */
   kittyReimbursed: boolean;
   receipt: Receipt | null;
+  /**
+   * Every receipt for the meal, each with who paid for it. When present, each
+   * shopper is paid back for their own receipt and total is their sum.
+   */
+  receipts?: ShopperReceipt[];
+}
+
+/** One receipt and who paid for it at the store. */
+export interface ShopperReceipt {
+  id: string;
+  by: MemberId;
+  amount: Cents;
+  receipt: Receipt | null;
+}
+
+/**
+ * A meal someone has said "I'm cooking" for, still collecting receipts.
+ * The treasurer finishes it (who ate, save) and it becomes a Meal.
+ */
+export interface OpenMeal {
+  id: string;
+  date: CalendarDate;
+  kind: MealKind;
+  cook: MemberId;
+  receipts: ShopperReceipt[];
 }
 
 /** A person-to-person payment made outside the app and marked paid here. */
@@ -105,7 +134,6 @@ export interface Shift {
   reimburse: ReimburseMode;
   /** Treasurer's choice: can regular crew see the kitty balance? */
   crewSeesKitty: boolean;
-  /** Treasurer's choice: can regular crew see the whole cook rotation, or only who is next? */
   /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */
   roundUp: boolean;
   /** Kitty balance before anything recorded here. */
@@ -114,6 +142,10 @@ export interface Shift {
   /** Cook rotation: first is up next. */
   rotation: MemberId[];
   meals: Meal[];
+  /** Meals someone is cooking now, waiting for the treasurer. */
+  openMeals: OpenMeal[];
+  /** Fill-ins from other shifts who ate here. Not crew: no rotation, no dues. */
+  guests: Member[];
   settlements: Settlement[];
   contributions: Contribution[];
   expenses: Expense[];

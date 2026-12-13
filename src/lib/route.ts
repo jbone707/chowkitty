@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-export type Route = "home" | "log" | "settle" | "kitty" | "crew" | "wrap-up";
+export type Route = "home" | "log" | "receipt" | "settle" | "kitty" | "crew" | "wrap-up";
 
-const ROUTES: Route[] = ["home", "log", "settle", "kitty", "crew", "wrap-up"];
+const ROUTES: Route[] = ["home", "log", "receipt", "settle", "kitty", "crew", "wrap-up"];
 
 export function href(route: Route): string {
   return route === "home" ? "#" : "#" + route;

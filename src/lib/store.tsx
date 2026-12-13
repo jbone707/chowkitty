@@ -15,7 +15,7 @@ function load(): AppData {
       const data = JSON.parse(raw) as AppData;
       if (data.version === 1 && data.shifts.length) {
         // Older saves predate the crew visibility settings: default them off.
-        return { ...data, shifts: data.shifts.map(({ crewSeesRotation: _old, ...s }: Shift & { crewSeesRotation?: boolean }) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false, roundUp: s.roundUp ?? false, coTreasurers: s.coTreasurers ?? [] })) };
+        return { ...data, shifts: data.shifts.map(({ crewSeesRotation: _old, ...s }: Shift & { crewSeesRotation?: boolean }) => ({ ...s, crewSeesKitty: s.crewSeesKitty ?? false, roundUp: s.roundUp ?? false, coTreasurers: s.coTreasurers ?? [], openMeals: s.openMeals ?? [], guests: s.guests ?? [] })) };
       }
     }
   } catch {
@@ -35,7 +35,6 @@ interface Store {
   isMain: boolean;
   /** Can the person on this phone see the kitty balance? */
   seesKitty: boolean;
-  /** Can the person on this phone see the whole cook rotation? */
   updateShift: (change: (s: Shift) => Shift) => void;
   setData: (change: (d: AppData) => AppData) => void;
   resetDemo: () => void;
@@ -82,5 +81,5 @@ export function useStore(): Store {
 
 export function memberName(shift: Shift, id: string): string {
   if (id === "kitty") return "the kitty";
-  return shift.members.find((m) => m.id === id)?.name ?? "Former member";
+  return shift.members.find((m) => m.id === id)?.name ?? shift.guests.find((g) => g.id === id)?.name ?? "Former member";
 }

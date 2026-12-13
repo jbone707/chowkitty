@@ -43,11 +43,11 @@ export function SettleUp() {
       {isTreasurer && <More label="See everyone's balance">
       <section aria-label="Crew balances">
                 <div className="list">
-          {shift.members.map((m) => {
+          {[...shift.members, ...shift.guests.filter((g) => (net.get(g.id) ?? 0) !== 0)].map((m) => {
             const v = net.get(m.id) ?? 0;
             return (
               <div className="row" key={m.id} style={{ padding: "11px 14px" }}>
-                <div style={{ fontWeight: 500 }}>{m.name}</div>
+                <div style={{ fontWeight: 500 }}>{m.name}{m.role === "Fill-in" ? " (fill-in)" : ""}</div>
                 <div className={"num " + (v > 0 ? "owed" : v < 0 ? "owes" : "muted")} style={{ fontSize: 14, fontWeight: 600 }}>
                   {v > 0 ? "is owed " + formatMoney(v) : v < 0 ? "owes " + formatMoney(v) : "square"}
                 </div>

@@ -3,6 +3,7 @@ import { CrewIcon, HomeIcon, KittyIcon, SettleIcon } from "./components/icons";
 import { href, useRoute, type Route } from "./lib/route";
 import { useStore } from "./lib/store";
 import { Home } from "./screens/Home";
+import { AddReceipt } from "./screens/AddReceipt";
 import { LogMeal } from "./screens/LogMeal";
 import { SettleUp } from "./screens/SettleUp";
 import { Kitty } from "./screens/Kitty";
@@ -10,7 +11,7 @@ import { Crew } from "./screens/Crew";
 import { WrapUp } from "./screens/WrapUp";
 
 const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Route[] }[] = [
-  { route: "home", label: "Shift", icon: HomeIcon, also: ["log", "wrap-up"] },
+  { route: "home", label: "Shift", icon: HomeIcon, also: ["log", "receipt", "wrap-up"] },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
   { route: "kitty", label: "Kitty", icon: KittyIcon },
   { route: "crew", label: "Crew", icon: CrewIcon },
@@ -41,6 +42,7 @@ export function App() {
         {toast && route === "home" && <div role="status" className="toast" style={{ marginBottom: 14 }}>{toast}</div>}
         {route === "home" && <Home />}
         {route === "log" && <LogMeal onSaved={setToast} />}
+        {route === "receipt" && <AddReceipt onSaved={setToast} />}
         {route === "settle" && <SettleUp />}
         {route === "kitty" && <Kitty />}
         {route === "crew" && <Crew />}

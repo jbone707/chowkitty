@@ -113,6 +113,8 @@ export function demoData(today: CalendarDate): AppData {
     members: CREW,
     rotation: rot,
     meals: meals.reverse(),
+    openMeals: [],
+    guests: [],
     settlements: [],
     contributions,
     expenses: [

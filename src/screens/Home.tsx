@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { ChevronIcon } from "../components/icons";
-import { formatLongDate, formatMoney, monthOf, yearOf } from "../lib/format";
+import { MEAL_KINDS, formatLongDate, formatMoney, mealKindLabel, mealOrder, monthOf, plural, yearOf } from "../lib/format";
 import { duesPaid, kittySummary, netBalances } from "../lib/ledger";
-import { skipNext } from "../lib/rotation";
+import { afterCooked, skipNext } from "../lib/rotation";
+import { newId } from "../lib/ids";
+import type { MealKind } from "../lib/types";
 import { cookCounts } from "../lib/wrapup";
 import { href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
@@ -11,6 +13,7 @@ import { memberName, useStore } from "../lib/store";
 export function Home() {
   const { shift, data, today, isTreasurer, seesKitty, updateShift } = useStore();
   const [showRotation, setShowRotation] = useState(false);
+  const [claiming, setClaiming] = useState(false);
   const cooked = cookCounts(shift, yearOf(today));
   usePageTitle("Shift");
 
@@ -20,6 +23,21 @@ export function Home() {
   const paid = duesPaid(shift, monthOf(today));
   const owingDues = shift.funding === "dues" ? shift.members.length - paid.size : 0;
   const myDuesDue = shift.funding === "dues" && !paid.has(data.meId);
+  const openMeals = [...shift.openMeals].sort((a, b) => mealOrder(a).localeCompare(mealOrder(b)));
+  const todays = openMeals.filter((m) => m.date === today);
+  const taken = new Set(todays.map((m) => m.kind));
+  const free = MEAL_KINDS.filter((k) => !taken.has(k));
+  const waiting = openMeals[0];
+
+  // "I'm cooking": claims that meal today and moves this person to the bottom of the rotation.
+  function claim(kind: MealKind) {
+    updateShift((s) => ({
+      ...s,
+      openMeals: [...s.openMeals, { id: newId("open"), date: today, kind, cook: data.meId, receipts: [] }],
+      rotation: afterCooked(s.rotation, data.meId),
+    }));
+    setClaiming(false);
+  }
 
   return (
     <div className="stack-lg" style={{ gap: 24 }}>
@@ -34,13 +52,41 @@ export function Home() {
         <section className="card" style={{ padding: 16 }} aria-label="Who cooks next">
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ flex: 1 }}>
-              <div className="small" style={{ fontWeight: 600 }}>Cooking next shift</div>
+              <div className="small" style={{ fontWeight: 600 }}>Up next to cook</div>
               <div className="big" style={{ fontSize: 22 }}>{memberName(shift, next)}{next === data.meId ? " (you)" : ""}</div>
             </div>
             {isTreasurer && shift.rotation.length > 1 && (
               <button className="btn ghost" onClick={() => updateShift((s) => ({ ...s, rotation: skipNext(s.rotation) }))}>Skip</button>
             )}
           </div>
+          {todays.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              {todays.map((m) => {
+                const sum = m.receipts.reduce((a, r) => a + r.amount, 0);
+                return (
+                  <div key={m.id} style={{ display: "flex", gap: 8, padding: "8px 0", borderTop: "1px solid var(--line-soft)" }}>
+                    <span style={{ fontWeight: 600, flex: 1 }}>{mealKindLabel(m.kind)}: {memberName(shift, m.cook)}{m.cook === data.meId ? " (you)" : ""}</span>
+                    <span className="small num">{m.receipts.length ? `${plural(m.receipts.length, "receipt")}, ${formatMoney(sum)}` : "No receipts yet"}</span>
+                  </div>
+                );
+              })}
+              <a className="btn" href={href("receipt")} style={{ width: "100%", marginTop: 6 }}>Add a receipt</a>
+            </div>
+          )}
+          {free.length > 0 && (claiming ? (
+            <div style={{ marginTop: 10 }}>
+              <div className="small" style={{ fontWeight: 600, marginBottom: 6 }}>Which meal are you cooking?</div>
+              <div className="chips">
+                {free.map((k) => <button type="button" key={k} className="chip" onClick={() => claim(k)}>{mealKindLabel(k)}</button>)}
+                <button type="button" className="link-btn muted" onClick={() => setClaiming(false)}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="btn ghost" style={{ width: "100%", marginTop: 10 }}
+              onClick={() => setClaiming(true)}>
+              I'm cooking
+            </button>
+          ))}
           {shift.rotation.length > 1 && (
             <>
               <button type="button" className="link-btn" style={{ padding: 0, marginTop: 4 }} aria-expanded={showRotation}
@@ -64,7 +110,9 @@ export function Home() {
       )}
 
       {isTreasurer ? (
-        <a className="btn primary" href={href("log")} style={{ height: 60, fontSize: 18 }}>+ Log a meal</a>
+        <a className="btn primary" href={href("log")} style={{ height: 60, fontSize: 18 }}>
+          {waiting ? `Finish ${memberName(shift, waiting.cook)}'s ${waiting.kind}` : "+ Log a meal"}
+        </a>
       ) : mine < 0 ? (
         <a className="btn primary" href={href("settle")} style={{ height: 60, fontSize: 18 }}>Pay back {formatMoney(mine)}</a>
       ) : null}

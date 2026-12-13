@@ -9,7 +9,7 @@ import type { Meal, Shift } from "./types";
 function shift(meals: Meal[], extra: Partial<Shift> = {}): Shift {
   return {
     id: "s", station: "Station 1", name: "A Shift", treasurerId: "a", coTreasurers: [],
-    funding: "dues", monthlyDues: 2000, reimburse: "eaters", crewSeesKitty: false, roundUp: false, openingBalance: 10000,
+    funding: "dues", monthlyDues: 2000, reimburse: "eaters", crewSeesKitty: false, roundUp: false, openingBalance: 10000, openMeals: [], guests: [],
     members: ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), role: "" })),
     rotation: ["a", "b", "c"], meals, settlements: [], contributions: [], expenses: [],
     ...extra,
@@ -179,5 +179,24 @@ describe("co-treasurers", () => {
   it("a removed crew member loses co-treasurer powers", () => {
     const s = shift([], { coTreasurers: [{ memberId: "z", until: null }] });
     expect(canRunBooks(s, "z", "2026-12-15")).toBe(false);
+  });
+});
+
+describe("several receipts and fill-ins", () => {
+  it("pays each shopper back for their own receipt", () => {
+    const m = meal({ total: 3000, payer: "a", receipts: [
+      { id: "r1", by: "a", amount: 2000, receipt: null },
+      { id: "r2", by: "b", amount: 1000, receipt: null },
+    ] });
+    const net = netBalances(shift([m]));
+    expect(net.get("a")).toBe(1000);
+    expect(net.get("b")).toBe(0);
+    expect(net.get("c")).toBe(-1000);
+  });
+  it("a fill-in owes their share and appears in transfers", () => {
+    const s = shift([meal({ total: 4000, eaters: ["a", "b", "c", "guest_x"] })], { guests: [{ id: "guest_x", name: "X", role: "Fill-in" }] });
+    const net = netBalances(s);
+    expect(net.get("guest_x")).toBe(-1000);
+    expect(suggestTransfers(net).some((t) => t.from === "guest_x" && t.to === "a")).toBe(true);
   });
 });

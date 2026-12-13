@@ -58,7 +58,9 @@ export function netBalances(shift: Shift): Map<MemberId, Cents> {
   for (const meal of shift.meals) {
     if (paidFromKitty(meal) || meal.payer === "kitty") continue;
     const { shares, extra } = mealShares(meal);
-    add(meal.payer, meal.total);
+    // Each shopper gets back what their own receipt cost.
+    if (meal.receipts?.length) for (const r of meal.receipts) add(r.by, r.amount);
+    else add(meal.payer, meal.total);
     for (const [id, share] of shares) add(id, -share);
     if (extra) add("kitty", extra);
   }
