@@ -42,8 +42,8 @@ export function Balance() {
         </button>
       </div>
       <div className="seg" role="tablist" aria-label="Which balance">
-        <button type="button" role="tab" aria-selected={!monthly} aria-pressed={!monthly} onClick={() => setMonthly(false)}>Current shift</button>
-        <button type="button" role="tab" aria-selected={monthly} aria-pressed={monthly} onClick={() => setMonthly(true)}>Monthly dues</button>
+        <button type="button" role="tab" aria-selected={!monthly} aria-pressed={!monthly} onClick={() => setMonthly(false)}>This Shift</button>
+        <button type="button" role="tab" aria-selected={monthly} aria-pressed={monthly} onClick={() => setMonthly(true)}>This Month</button>
       </div>
 
       <section className="card" style={{ padding: 16, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }} aria-label="Balances">
@@ -130,6 +130,14 @@ function PayRow({ name, amount, owedBack, paid, paidAmount, onSave, onPaid, onUn
   );
 }
 
+const rank = (v: Cents) => (v > 0 ? 0 : v < 0 ? 1 : 2);
+
+/** Keep the order from when the screen opened; anyone new goes at the end. */
+function stableOrder<T extends { id: string }>(list: T[], order: string[]): T[] {
+  const at = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length : i; };
+  return [...list].sort((a, b) => at(a.id) - at(b.id));
+}
+
 /** Current shift: every crew member and what they owe for this shift, edit and mark paid in place. */
 function ShiftList() {
   const { shift, today, updateShift } = useStore();
@@ -137,6 +145,10 @@ function ShiftList() {
   if (!tour) return <div className="card" style={{ padding: 16 }}>Start the shift on Run Shift to see what people owe.</div>;
   const owed = shiftOwed(shift);
   const why = owedReasons(shift);
+  // People who still owe (or are owed) on top, paid and even below. Sorted when the screen
+  // opens, so rows don't jump while the treasurer taps down the list.
+  const [order] = useState(() => [...shift.members].sort((a, b) => rank(owed.get(a.id) ?? 0) - rank(owed.get(b.id) ?? 0)).map((m) => m.id));
+  const ordered = stableOrder(shift.members, order);
   const totalOwed = [...owed.values()].filter((v) => v > 0).reduce((a, v) => a + v, 0);
   const pays = (id: MemberId) => shift.settlements.filter((x) => x.tourId === tour.id && (x.from === id || x.to === id));
   const covers = guestDues(shift).filter((d) => d.date >= tour.start);
@@ -165,7 +177,7 @@ function ShiftList() {
       </div>
       {direct && <div className="small" style={{ marginTop: -4 }}>Payments go straight to the cook. The kitty isn't touched.</div>}
       <div className="list">
-        {shift.members.map((m) => {
+        {ordered.map((m) => {
           const v = owed.get(m.id) ?? 0;
           if (direct && v > 0) {
             const to = directPays.filter((t) => t.from === m.id);
@@ -241,12 +253,14 @@ function MonthList() {
   const { shift, today, updateShift } = useStore();
   const { month, paid, amountFor, coverIds, coverAmount, coverPaid, tourId } = monthDues(shift, today);
   const setAmount = (key: string, v: Cents) => updateShift((s) => ({ ...s, amountOverrides: { ...(s.amountOverrides ?? {}), [key]: v } }));
+  const [order] = useState(() => [...shift.members].sort((a, b) => Number(paid.has(a.id)) - Number(paid.has(b.id))).map((m) => m.id));
+  const ordered = stableOrder(shift.members, order);
   const dues = (id: MemberId) => shift.contributions.find((c) => c.kind === "dues" && c.month === month && c.memberId === id);
   return (
     <section aria-labelledby="mon-h" className="stack" style={{ gap: 8 }}>
-      <h2 id="mon-h" className="eyebrow" style={{ margin: 0 }}>{formatMonth(month)} dues</h2>
+      <h2 id="mon-h" className="eyebrow" style={{ margin: 0 }}>Dues for {formatMonth(month)}</h2>
       <div className="list">
-        {shift.members.map((m) => (
+        {ordered.map((m) => (
           <PayRow key={m.id} name={m.name} amount={amountFor(m.id)} paid={paid.has(m.id)} paidAmount={dues(m.id)?.amount}
             onSave={(v) => setAmount(`${month}|${m.id}`, v)}
             onPaid={() => updateShift((s) => ({ ...s, contributions: [...s.contributions, { id: newId("dues"), date: today, memberId: m.id, amount: amountFor(m.id), kind: "dues", month }] }))}

@@ -79,12 +79,12 @@ Each shift at each station has its own kitty and one treasurer.
   go" (`payThrough`): Through the kitty (default; crew pay the kitty, it pays shoppers back) or
   Straight to the cook (rows read "Mike pays Tina", kitty untouched). Settlements carry `tourId`;
   dues paid add a contribution. Me and Settle Up tell each person who to pay. A row whose amount
-  differs says why ("ate 3 of 5 meals", "amount changed by hand"). Leftover pennies rotate across
+  differs says why ("ate 3 of 5 meals", "amount changed by hand"). Unpaid people sort to the top when the screen opens (no jumping mid-tap). Leftover pennies rotate across
   the shift's meals (`pennyStart`), so everyone ends within a cent. Top: kitty overall plus this shift.
-  A toggle up top switches Current shift / Monthly dues (starts on the one that fits the settle
+  A toggle up top switches This Shift / This Month (starts on the one that fits the settle
   mode); a Calendar button opens the shift calendar for another day. Current shift: every crew name with what they owe for this shift (logged meals plus receipts on
   open meals, split by plates); tap to change, saved as an `Adjustment` against the kitty.
-  Monthly dues: owed for the month vs the kitty, then each person's dues, and
+  This Month: owed for the month vs the kitty, then each person's dues, and
   overtime/trades at the cover rate. Logic in `src/lib/balance.ts`.
 - **Me tab first, same for everyone** (2026-12-13, James). Crew tabs: Me, Settle Up, More. `#` is Me for everyone; Run Shift is `#run`. "Waiting for [that shift's
   treasurer's first name] to confirm totals", from `treasurerId`, never hard-coded.
