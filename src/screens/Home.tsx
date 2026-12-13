@@ -4,7 +4,7 @@ import { guestDues, netBalances, suggestTransfers } from "../lib/ledger";
 import { More } from "../components/More";
 import { priorOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
-import { currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, rotationView, shiftCook, startTour, tourComplete, tourCooks } from "../lib/tour";
+import { addDays, currentDay, dayDate, mealEaters, nextMeal, peopleHere, receiptsTotal, resolveCooks, rotationView, shiftCook, startTour, tourComplete, tourCooks } from "../lib/tour";
 import { cookCounts } from "../lib/wrapup";
 import { go, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
@@ -377,9 +377,15 @@ function CookOrder() {
   const place = waiting.indexOf(me) + 1;
   const counts = cookCounts(shift, Number(today.slice(0, 4)));
   if (!rotation.length) return null;
+  // A rough date for your turn: one cook per shift, shifts as far apart as the last two were
+  // (a 48 every sixth day if there's no history yet). Skips, trades and reorders can move it.
+  const starts = [...(shift.pastTours ?? []).map((x) => x.start), ...(t ? [t.start] : [])].sort();
+  const gap = starts.length > 1 ? Math.max(1, Math.round((Date.parse(starts[starts.length - 1]) - Date.parse(starts[starts.length - 2])) / 86400000)) : 6;
+  const base = t ? t.start : today;
+  const when = place > 0 ? `about ${formatDate(addDays(base, gap * (t && !tourComplete(t) ? place : place - 1)), today)}` : "";
   const line = cooking.includes(me) ? "You're cooking this shift"
-    : place === 1 ? "You're up next to cook"
-    : place > 1 ? `Your turn to cook: ${place} shifts from now`
+    : place === 1 ? `You're up next to cook · ${when}`
+    : place > 1 ? `Your turn to cook: ${place} shifts from now · ${when}`
     : "Cook rotation";
   return (
     <section aria-label="Cook rotation">
