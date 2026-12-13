@@ -65,7 +65,10 @@ Each shift at each station has its own kitty and one treasurer.
   first, keeps it while offline, and drops it with the server's sentence when refused.
   Known limit: crew can read their whole shift's document through the API (kitty balance
   included); hiding the kitty from crew is the screen's job only.
-- **Sign-in** (2026-12-13). Email link, no passwords. Sign out ends this phone only. The treasurer
+- **Sign-in** (2026-12-13, changed same day by James: emailed links were "very annoying"). Email and
+  password, or Continue with Google; people stay signed in until they sign out. Forgot password
+  emails a reset link; Your account has Set or change your password (older link-only accounts use it
+  once). Supabase "Confirm email" is off so sign-up is instant. Sign out ends this phone only. The treasurer
   invites each person with a personal link (Settings > Crew > Invite): used once, 14 days, and
   joining links the sign-in to that name on the crew list. Taking someone off the crew list, or
   "Turn off sign-in", removes their access. A signed-in person on no shift can start one and

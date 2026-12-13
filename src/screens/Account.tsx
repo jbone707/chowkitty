@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { useAccount } from "../lib/account";
+import { NewPassword } from "./SignIn";
 import { usePageTitle } from "../lib/route";
 
 // More > Your account (shared crew accounts, 2026-12-13): who's signed in, which shift,
 // sign out, and the sample stations. On a sample station it's the way back to sign-in.
 export function AccountScreen() {
   const a = useAccount();
+  const [pw, setPw] = useState<"closed" | "open" | "saved">("closed");
   usePageTitle(a.sample ? "Sign In" : "Your Account");
 
   if (a.sample) {
@@ -41,6 +44,17 @@ export function AccountScreen() {
             ))}
           </div>
         </section>
+      )}
+      {pw === "open" ? (
+        <div className="card" style={{ padding: 16 }}>
+          <NewPassword inFrame={false} onDone={() => setPw("saved")} />
+          <button type="button" className="link-btn muted" style={{ marginTop: 8 }} onClick={() => setPw("closed")}>Cancel</button>
+        </div>
+      ) : (
+        <div className="stack" style={{ gap: 6 }}>
+          {pw === "saved" && <div className="small" role="status">Password saved. Use it with your email to sign in on any phone.</div>}
+          <button type="button" className="btn ghost" onClick={() => setPw("open")}>Set or change your password</button>
+        </div>
       )}
       <div className="stack" style={{ gap: 8 }}>
         <button type="button" className="btn ghost" onClick={a.trySample}>Try the sample station</button>

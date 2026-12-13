@@ -5,7 +5,7 @@ import { turnOff } from "./push";
 import { CloudStoreProvider } from "./cloudStore";
 import { StoreProvider } from "./store";
 import type { MemberId, Shift } from "./types";
-import { Joining, SignIn, StartShift, Loading } from "../screens/SignIn";
+import { Joining, NewPassword, SignIn, StartShift, Loading } from "../screens/SignIn";
 
 // Which books this phone shows (shared crew accounts, 2026-12-13):
 //  - no Supabase settings in this build: the sample stations, as in v1;
@@ -92,10 +92,18 @@ export function AccountRoot({ children }: { children: ReactNode }) {
     }
   }, [join, sample]);
 
+  // Opened from a "set a new password" email: ask for the new password before anything else.
+  const [recovering, setRecovering] = useState(() => api.cloudReady && /(^|[#&])type=recovery(&|$)/.test(location.hash));
+
   useEffect(() => {
     if (!api.cloudReady) return;
     void api.getSession().then((s) => setSession(s));
-    return api.onSessionChange((s) => setSession(s));
+    const offRecovery = api.onPasswordRecovery(() => setRecovering(true));
+    const offSession = api.onSessionChange((s) => setSession(s));
+    return () => {
+      offRecovery();
+      offSession();
+    };
   }, []);
 
   const userId = session?.user.id ?? null;
@@ -203,6 +211,7 @@ export function AccountRoot({ children }: { children: ReactNode }) {
   if (sample) body = <StoreProvider>{children}</StoreProvider>;
   else if (session === undefined) body = <Loading />;
   else if (!session) body = <SignIn join={join} />;
+  else if (recovering) body = <NewPassword onDone={() => setRecovering(false)} />;
   else if (shifts === null || (join && !problem)) body = <Joining />;
   else if (!shifts.length) body = <StartShift problem={problem} welcome={welcome} onCreated={(id) => { writeFlag(LAST, id); setPick(id); void loadShifts(); }} />;
   else if (!open) body = problem ? <StartShift problem={problem} onCreated={() => void loadShifts()} /> : <Loading />;
