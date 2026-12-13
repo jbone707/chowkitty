@@ -21,7 +21,7 @@ export function CloseOut({ onSaved }: { onSaved: (msg: string) => void }) {
         <div className="card" style={{ padding: 16 }}>
           {isTreasurer ? "There's no meal open right now." : `Only the treasurer logs meals. Add your receipt from This Shift and ${memberName(shift, shift.treasurerId)} will close it out.`}
         </div>
-        <a className="btn" href={href("home")}>Back to the shift</a>
+        <a className="btn" href={href("run")}>Back to the shift</a>
       </div>
     );
   }
@@ -122,7 +122,7 @@ function CloseOutForm({ mealId, onSaved }: { mealId: string; onSaved: (msg: stri
     <form className="stack-lg" onSubmit={save} noValidate>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <h1>Close Out {mealKindLabel(planned.kind)}</h1>
-        <a href={href("home")} className="link-btn muted" style={{ textDecoration: "none" }}>Cancel</a>
+        <a href={href("run")} className="link-btn muted" style={{ textDecoration: "none" }}>Cancel</a>
       </div>
       <p className="lede" style={{ margin: 0 }}>
         {cook ? `${memberName(shift, cook)} cooked` : "Nobody cooked"}{planned.menu ? `: ${planned.menu}` : ""}. Check who ate and save.

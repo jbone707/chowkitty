@@ -21,6 +21,13 @@ export function repair(data: AppData): AppData {
       if (!Array.isArray(s[k])) (s as unknown as Record<string, unknown>)[k] = [];
     }
     if (!Array.isArray(s.plan) || !s.plan.length) s.plan = base.plan;
+    if (!Array.isArray(raw.pastTours)) {
+      // Older save: borrow the demo's past shifts only if their meals are in this save.
+      const past = (base.pastTours ?? []).filter((t) => t.meals.every((pm) => !pm.mealId || s.meals.some((m) => m.id === pm.mealId)));
+      const link = new Map(past.flatMap((t) => t.meals.filter((pm) => pm.mealId).map((pm) => [pm.mealId!, t.id] as const)));
+      s.pastTours = past;
+      s.meals = s.meals.map((m) => (link.has(m.id) ? { ...m, tourId: link.get(m.id) } : m));
+    }
     if (s.tour) {
       const t = s.tour as typeof s.tour & { cook?: string | null };
       const days = Array.isArray(t.days) ? t.days : [];

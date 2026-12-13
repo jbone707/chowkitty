@@ -19,7 +19,7 @@ export function ShiftMeals() {
       <div className="stack" style={{ gap: 16 }}>
         <h1>This Shift's Meals</h1>
         <div className="card" style={{ padding: 16 }}>{tour ? "The treasurer sets the meals." : "Start the shift first."}</div>
-        <a className="btn" href={href("home")}>Back to the shift</a>
+        <a className="btn" href={href("run")}>Back to the shift</a>
       </div>
     );
   }
@@ -51,7 +51,7 @@ export function ShiftMeals() {
     <div className="stack-lg">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <h1>This Shift's Meals</h1>
-        <a href={href("home")} className="link-btn muted" style={{ textDecoration: "none" }}>Done</a>
+        <a href={href("run")} className="link-btn muted" style={{ textDecoration: "none" }}>Done</a>
       </div>
       {tour.days.length > 1 && (
         <div className="seg" role="tablist" aria-label="Day">

@@ -19,7 +19,7 @@ export function WhoEating() {
       <div className="stack" style={{ gap: 16 }}>
         <h1>Who's Eating?</h1>
         <div className="card" style={{ padding: 16 }}>{isTreasurer ? "That meal isn't on this shift anymore." : "The treasurer sets who's eating."}</div>
-        <a className="btn" href={href("home")}>Back to the shift</a>
+        <a className="btn" href={href("run")}>Back to the shift</a>
       </div>
     );
   }

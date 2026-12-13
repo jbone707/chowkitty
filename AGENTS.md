@@ -73,6 +73,14 @@ Each shift at each station has its own kitty and one treasurer.
 - **No paying until the treasurer confirms totals** (2026-12-13, James). `totalsConfirmed` on the
   shift gates "You owe" and Mark paid for crew. Covers' same-day dues are not held. Where and how the
   treasurer confirms is being designed next (new tab); not built yet.
+- **Me tab first, same for everyone** (2026-12-13, James). Tabs: Me, Run Shift (treasurer only),
+  Settle Up, More. `#` is Me for everyone; Run Shift is `#run`. Paying waits for "the treasurer"
+  (role word, not a name).
+- **Shift calendar** (2026-12-13, James). Run Shift > Calendar: change this shift's dates (its
+  meals and charges move with it) and look back at past shifts (`pastTours`, saved by "Start the
+  next shift"; older meals group by day). Green ✓ done and paid; yellow ! someone owes or one thing
+  to fix; red × two or more things to fix (meal never closed out, meal with no receipt, cover never
+  paid). Payments clear the oldest debts first. Logic in `src/lib/history.ts`.
 - **Non-crew pay the same day** (2026-12-13, James). Covers and guests pay their share (or their
   set amount) straight to whoever bought the food, whatever the settle mode. Never on the tab.
 - **Money rules are per-shift treasurer settings** (2026-12-13, James: "all stations do it

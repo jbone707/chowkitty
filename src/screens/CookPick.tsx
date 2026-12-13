@@ -24,7 +24,7 @@ export function CookPick() {
       <div className="stack" style={{ gap: 16 }}>
         <h1>Who's Cooking</h1>
         <div className="card" style={{ padding: 16 }}>{isTreasurer ? "Start the shift first." : "The treasurer sets who cooks."}</div>
-        <a className="btn" href={href("home")}>Back to the shift</a>
+        <a className="btn" href={href("run")}>Back to the shift</a>
       </div>
     );
   }
@@ -105,7 +105,7 @@ export function CookPick() {
     <div className="stack-lg">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <h1>Who's Cooking?</h1>
-        <a href={href("home")} className="link-btn muted" style={{ textDecoration: "none" }}>Close</a>
+        <a href={href("run")} className="link-btn muted" style={{ textDecoration: "none" }}>Close</a>
       </div>
 
       {days > 1 && (

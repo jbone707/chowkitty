@@ -1,6 +1,6 @@
 import { monthOf } from "./format";
 import { startTour } from "./tour";
-import type { AppData, CalendarDate, Contribution, Meal, Member, MemberId, Shift } from "./types";
+import type { AppData, CalendarDate, Contribution, Meal, Member, MemberId, Shift, Tour } from "./types";
 
 // Fictional demo crew. Every name here is made up.
 
@@ -87,6 +87,21 @@ export function demoData(today: CalendarDate): AppData {
     if (m.payer !== "kitty") m.kittyReimbursed = false;
   }
 
+  // One past shift that needs fixing, for the calendar: lunch never closed out, dinner with no receipt.
+  const redMeal = [...meals.slice(0, -3)].reverse().find((m) => !m.vendored && m.cook);
+  const pastTours: Tour[] = [];
+  if (redMeal) {
+    const id = "seed_tour_red";
+    redMeal.tourId = id;
+    pastTours.push({
+      id, start: redMeal.date, days: [{ here: null, covers: [] }], cooks: [redMeal.cook], cookConfirmed: true, rotated: [redMeal.cook!],
+      meals: [
+        { id: id + "_l", day: 0, kind: "lunch", cook: null, receipts: [], status: "open" },
+        { id: id + "_d", day: 0, kind: "dinner", cook: null, receipts: [], status: "done", mealId: redMeal.id },
+      ],
+    });
+  }
+
   // Dues: everyone paid every month so far this year, except a few this month.
   const thisMonth = monthOf(today);
   for (let mo = 1; mo <= Number(thisMonth.slice(5)); mo++) {
@@ -117,6 +132,7 @@ export function demoData(today: CalendarDate): AppData {
     tabEvery: "shift",
     plan: [["lunch", "dinner"], ["breakfast", "lunch", "dinner"]],
     tour: null,
+    pastTours,
     crewSeesKitty: false,
     roundUp: false,
     openingBalance: 61240,

@@ -175,3 +175,9 @@ export function settleRotation(shift: Shift): Shift {
     tour: { ...t, cooks: t.days.map((_, d) => shiftCook(shift, t, d)), rotated: [...done, ...cooked] },
   };
 }
+
+/** Start the next shift. The one before goes into the history for the calendar. */
+export function nextShift(shift: Shift, start: CalendarDate, id: string): Shift {
+  const past = shift.tour ? [...(shift.pastTours ?? []), shift.tour] : shift.pastTours;
+  return { ...shift, pastTours: past, tour: startTour(shift, start, id) };
+}

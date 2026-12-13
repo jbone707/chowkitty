@@ -220,6 +220,8 @@ export interface Shift {
    * (covers' same-day dues aren't held). Where the treasurer confirms is still to be designed.
    */
   totalsConfirmed?: boolean;
+  /** Finished shifts, oldest first, so the treasurer can look back at them on the calendar. */
+  pastTours?: Tour[];
   /** Treasurer's choice: round each eater's share up to the dollar, extra to the kitty. */
   roundUp: boolean;
   /** Kitty balance before anything recorded here. */

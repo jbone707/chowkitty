@@ -33,7 +33,7 @@ export function RollCall() {
       <div className="stack" style={{ gap: 16 }}>
         <h1>Who's Working</h1>
         <div className="card" style={{ padding: 16 }}>{tour ? "The treasurer takes roll call." : "Start the shift first."}</div>
-        <a className="btn" href={href("home")}>Back to the shift</a>
+        <a className="btn" href={href("run")}>Back to the shift</a>
       </div>
     );
   }
@@ -83,7 +83,7 @@ export function RollCall() {
     <div className="stack-lg">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <h1>Who's Working?</h1>
-        <a href={href("home")} className="link-btn muted" style={{ textDecoration: "none" }}>Cancel</a>
+        <a href={href("run")} className="link-btn muted" style={{ textDecoration: "none" }}>Cancel</a>
       </div>
 
       {tour.days.length > 1 && (

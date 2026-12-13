@@ -2,11 +2,12 @@ import { useRef, useState, type PointerEvent } from "react";
 import { formatDate, formatLongDate, formatMoney, mealKindLabel, plural } from "../lib/format";
 import { guestDues } from "../lib/ledger";
 import { newId } from "../lib/ids";
-import { addMeal, canRemoveMeal, currentDay, dayDate, mealEaters, missingMeals, nextMeal, receiptsTotal, shiftCook, startTour } from "../lib/tour";
+import { addMeal, canRemoveMeal, currentDay, dayDate, mealEaters, missingMeals, nextMeal, receiptsTotal, shiftCook, startTour, nextShift } from "../lib/tour";
 import { go, href, usePageTitle } from "../lib/route";
 import { memberName, useStore } from "../lib/store";
 import type { MealKind, PlannedMeal } from "../lib/types";
 import { ShiftAmounts } from "./Home";
+import { CalendarIcon } from "../components/icons";
 
 // Run the Shift: the treasurer's control panel. Only what running the shift needs,
 // in the order it happens: who's cooking, who's working, then the meals.
@@ -47,10 +48,17 @@ export function ControlPanel() {
 
   return (
     <div className="stack-lg" style={{ gap: 22 }}>
-      <div>
-        <div className="eyebrow">{shift.station} · {shift.name}</div>
-        <h1>{next ? `Day ${day + 1} of ${tour.days.length}` : "Shift Done"}</h1>
-        <div className="small">{formatLongDate(dayDate(tour, day))}</div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+        <div>
+          <div className="eyebrow">{shift.station} · {shift.name}</div>
+          <h1>{next ? `Day ${day + 1} of ${tour.days.length}` : "Shift Done"}</h1>
+          <div className="small">{formatLongDate(dayDate(tour, day))}</div>
+        </div>
+        <button type="button" className="link-btn" onClick={() => go("calendar")} aria-label="Calendar: change this shift's dates or look back at past shifts"
+          style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, minHeight: 44, fontSize: 12, padding: "4px 6px" }}>
+          <CalendarIcon />
+          Calendar
+        </button>
       </div>
 
       <section className="card" style={{ padding: 16 }} aria-labelledby="cook-h">
@@ -132,7 +140,7 @@ export function ControlPanel() {
           <button className="btn primary" onClick={() => go("close", next.id)}>Close out day {next.day + 1} {next.kind}</button>
         )}
         {!next && (
-          <button className="btn primary" onClick={() => updateShift((s) => ({ ...s, tour: startTour(s, today, newId("tour")) }))}>Start the next shift</button>
+          <button className="btn primary" onClick={() => updateShift((s) => nextShift(s, today, newId("tour")))}>Start the next shift</button>
         )}
         {dues.length > 0 && (
           <a className="quiet-link" href={href("settle")} style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>

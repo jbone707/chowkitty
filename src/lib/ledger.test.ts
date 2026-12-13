@@ -3,6 +3,7 @@ import { guestDues, kittySummary, perDay, mealShares, mealTransfers, netBalances
 import { addMeal, canRemoveMeal, chargesForDay, rotationView, settleRotation, isConfirmedCook, mealEaters, missingMeals, moveTo, resolveCooks, shiftCook, startTour } from "./tour";
 import { afterCooked, makeNext, skipNext, syncRotation } from "./rotation";
 import { formatMoney, parseMoney } from "./format";
+import { checkShifts, moveShiftDates } from "./history";
 import { cookCounts, yearWrapUp } from "./wrapup";
 import { activeCoTreasurers, canRunBooks, isMainTreasurer } from "./roles";
 import type { Meal, Shift } from "./types";
@@ -378,5 +379,34 @@ describe("old saves", () => {
     expect(fixed.shifts[0].tour!.cooks[0]).toBe("mike");
     expect(fixed.shifts[0].tour!.rotated).toEqual([]);
     expect(fixed.shifts[0].charges).toEqual([]);
+  });
+});
+
+describe("shift calendar", () => {
+  it("green when paid, yellow while someone owes, payments clear the oldest shift first", () => {
+    const m1 = meal({ id: "m1", date: "2026-12-01", total: 3000, payer: "a", eaters: ["a", "b", "c"] });
+    const m2 = meal({ id: "m2", date: "2026-12-04", total: 3000, payer: "a", eaters: ["a", "b", "c"] });
+    // b paid for the first shift only.
+    const s = shift([m2, m1], { settlements: [{ id: "p", date: "2026-12-02", from: "b", to: "a", amount: 1000 }] });
+    const checks = checkShifts(s);
+    expect(checks.get("day:2026-12-01")!.owing).toEqual([{ id: "c", amount: 1000 }]);
+    expect(checks.get("day:2026-12-04")!.owing.map((o) => o.id).sort()).toEqual(["b", "c"]);
+    const paid = { ...s, settlements: [...s.settlements, { id: "q", date: "2026-12-05", from: "b", to: "a", amount: 1000 }, { id: "r", date: "2026-12-05", from: "c", to: "a", amount: 2000 }] };
+    expect([...checkShifts(paid).values()].map((c) => c.status)).toEqual(["green", "green"]);
+  });
+  it("red when a past shift has more than one thing to fix", () => {
+    const m = meal({ id: "m1", date: "2026-12-01", tourId: "t", payer: "kitty" });
+    const t = { ...startTour(shift([]), "2026-12-01", "t") };
+    t.meals = [{ ...t.meals[0], status: "done" as const, mealId: "m1" }, { id: "x", day: 0, kind: "lunch" as const, cook: null, receipts: [], status: "open" as const }];
+    const c = checkShifts(shift([m], { pastTours: [t] })).get("t")!;
+    expect(c.problems).toEqual(["1 meal never closed out", "1 meal with no receipt"]);
+    expect(c.status).toBe("red");
+  });
+  it("changing this shift's dates moves its logged meals too", () => {
+    const t = startTour(shift([]), "2026-12-12", "t");
+    const s = shift([meal({ id: "m", date: "2026-12-12", tourId: "t" }), meal({ id: "o", date: "2026-12-01" })], { tour: t });
+    const moved = moveShiftDates(s, "2026-12-11");
+    expect(moved.tour!.start).toBe("2026-12-11");
+    expect(moved.meals.map((m) => m.date)).toEqual(["2026-12-11", "2026-12-01"]);
   });
 });
