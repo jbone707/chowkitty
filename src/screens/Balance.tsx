@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { centsToInput, formatDate, formatMoney, formatMonth, formatSigned, monthOf, parseMoney } from "../lib/format";
 import { crewCheck, duesPaid, kittySummary, mealShares } from "../lib/ledger";
-import { coverTabs, owedReasons, priorOwed, setOwed, shiftOwed, shiftSpent } from "../lib/balance";
+import { coverTabs, owedReasons, priorOwed, setOwed, shiftOwed, shiftSpent, totalOwed } from "../lib/balance";
 import { newId } from "../lib/ids";
 import { go, usePageTitle } from "../lib/route";
 import { CalendarIcon } from "../components/icons";
@@ -211,7 +211,14 @@ function ShiftRows() {
   // This shift only. What regulars didn't pay on earlier shifts is on This Month.
   const owed = shiftOwed(shift);
   const why = owedReasons(shift);
-  const noteFor = (id: MemberId, _back: boolean, extra?: string) => extra ?? why.get(id);
+  // Overall owed (earlier shifts too) shows as a note; marking it paid is on This Month.
+  const overall = totalOwed(shift);
+  const noteFor = (id: MemberId, back: boolean, extra?: string) => {
+    const all = overall.get(id) ?? 0;
+    const here = owed.get(id) ?? 0;
+    const o = all !== here && (back ? all < 0 : all > 0) ? `Overall ${back ? formatMoney(all) : formatSigned(-all)}` : undefined;
+    return [extra ?? why.get(id), o].filter(Boolean).join(" · ") || undefined;
+  };
   // People who still owe (or are owed) on top, paid and even below. Sorted when the screen
   // opens, so rows don't jump while the treasurer taps down the list.
   const [order] = useState(() => [...shift.members].sort((a, b) => rank(owed.get(a.id) ?? 0) - rank(owed.get(b.id) ?? 0)).map((m) => m.id));
@@ -245,10 +252,6 @@ function ShiftRows() {
     return map.set(k, g);
   }, new Map<string, { from: MemberId; to: MemberId; amount: Cents; ids: string[] }>()).values()]
     .filter((g) => !tabs.some((t) => t.from === g.from && t.to === g.to));
-  const mealsEaten = (from: MemberId, dues: { mealId: string }[]) => {
-    const n = dues.filter((d) => shift.meals.some((m) => m.id === d.mealId && (mealShares(m, isCrew).shares.get(from) ?? 0) > 0)).length;
-    return n ? `${n} meal${n === 1 ? "" : "s"}` : "set amount";
-  };
 
   // Undo takes back this person's own last payment: what they paid, or what the kitty paid them back.
   const undo = (id: MemberId, back: boolean) => updateShift((s) => {
@@ -317,22 +320,31 @@ function ShiftRows() {
         <>
           <h2 className="eyebrow" style={{ margin: 0 }}>Still owes</h2>
           <div className="list">
-            {tabs.map((t) => (
-              <PayRow key={t.from + t.to} visitor={visitorTag} name={memberName(shift, t.from)} amount={t.amount} paid={false}
-                note={`${mealsEaten(t.from, t.dues)} · since ${t.since === today ? "today" : formatDate(t.since, today)}`}
-                onPaid={() => updateShift((s) => {
-                  const batch = newId("pay");
-                  return { ...s, settlements: [...s.settlements, ...t.dues.map((d, i) => ({ id: `${batch}~${i}`, date: today, from: d.from, to: d.to, amount: d.amount, mealId: d.mealId }))] };
-                })}
-                onUndo={() => undefined} />
-            ))}
+            {tabs.map((t) => {
+              // Two numbers (James, 2026-12-13): this shift's total and everything they owe overall.
+              // Marking paid can cover just this shift or all of it.
+              const nowDues = t.dues.filter((d) => d.date >= tour.start);
+              const nowAmt = nowDues.reduce((a, d) => a + d.amount, 0);
+              const payDues = (dues: typeof t.dues) => updateShift((s) => {
+                const batch = newId("pay");
+                return { ...s, settlements: [...s.settlements, ...dues.map((d, i) => ({ id: `${batch}~${i}`, date: today, from: d.from, to: d.to, amount: d.amount, mealId: d.mealId }))] };
+              });
+              const both = nowAmt > 0 && nowAmt < t.amount;
+              return (
+                <PayRow key={t.from + t.to} visitor={visitorTag} name={memberName(shift, t.from)} amount={t.amount} paid={false}
+                  note={`This shift ${formatSigned(-nowAmt)} · overall ${formatSigned(-t.amount)} · since ${t.since === today ? "today" : formatDate(t.since, today)}`}
+                  choices={both ? [{ label: `This shift ${formatMoney(nowAmt)}`, run: () => payDues(nowDues) }, { label: `All ${formatMoney(t.amount)}`, run: () => payDues(t.dues) }] : undefined}
+                  onPaid={() => payDues(t.dues)}
+                  onUndo={() => undefined} />
+              );
+            })}
             {owingList.map(row)}
           </div>
         </>
       )}
       {(settledList.length > 0 || paidCovers.length > 0) && (
         <>
-          <h2 className="eyebrow" style={{ margin: owingList.length || tabs.length ? "10px 0 0" : 0 }}>Paid</h2>
+          <h2 className="eyebrow" style={{ margin: owingList.length || tabs.length ? "10px 0 0" : 0 }}>Paid for this shift</h2>
           <div className="list">
             {paidCovers.map((g) => (
               <PayRow key={g.from + g.to} visitor={visitorTag} name={memberName(shift, g.from)} amount={g.amount} paid paidAmount={g.amount}
