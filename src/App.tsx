@@ -19,6 +19,8 @@ import { SettleUp } from "./screens/SettleUp";
 import { Kitty } from "./screens/Kitty";
 import { Crew } from "./screens/Crew";
 import { WrapUp } from "./screens/WrapUp";
+import { AccountScreen } from "./screens/Account";
+import { useCloud } from "./lib/cloudStore";
 
 const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Route[] }[] = [
   // Me is first and the same for everyone. Run Shift is the treasurer's control panel.
@@ -27,12 +29,13 @@ const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Rout
   // The treasurer's Balance replaces Settle Up in their tabs; Settle Up is a link from it.
   { route: "balance", label: "Balance", icon: KittyIcon, also: ["settle"] },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
-  { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up"] },
+  { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up", "account"] },
 ];
 
 export function App() {
   const route = useRoute();
   const { shift, isTreasurer } = useStore();
+  const cloud = useCloud();
   // Lives here, above the screens, so it survives the screen change after a save.
   const [toast, setToast] = useState("");
 
@@ -66,6 +69,12 @@ export function App() {
       </header>
       <EdgeSwipe enabled={!["home", "run", "balance", "more"].includes(route) && !(route === "settle" && !isTreasurer)} />
       <main>
+        {cloud?.note && (
+          <div role="alert" className="toast" style={{ marginBottom: 14, display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+            <span>{cloud.note}</span>
+            <button type="button" className="link-btn" style={{ color: "#fff" }} onClick={cloud.clearNote}>OK</button>
+          </div>
+        )}
         {toast && (route === "home" || route === "me" || route === "run") && <div role="status" className="toast" style={{ marginBottom: 14 }}>{toast}</div>}
         {(route === "home" || route === "me") && <Home />}
         {route === "run" && (isTreasurer ? <ControlPanel /> : <Home />)}
@@ -84,6 +93,7 @@ export function App() {
         {route === "kitty" && (isTreasurer ? <Balance /> : <Kitty />)}
         {route === "crew" && <Crew part="preview" />}
         {route === "wrap-up" && <WrapUp />}
+        {route === "account" && <AccountScreen />}
       </main>
       <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${isTreasurer ? 4 : 3}, minmax(0, 1fr))` }}>
         {TABS.filter((t) => (t.route === "run" || t.route === "balance" ? isTreasurer : t.route === "settle" ? false : true)).map((t) => {
