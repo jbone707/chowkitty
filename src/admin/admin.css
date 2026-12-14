@@ -41,7 +41,7 @@
 .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
 .table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table th { text-align: left; font-size: 12px; font-weight: 700; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.table td { padding: 10px 12px; border-top: 1px solid var(--line-soft); vertical-align: top; }
+.table td { padding: 8px 12px; border-top: 1px solid var(--line-soft); vertical-align: middle; }
 .table .r { text-align: right; }
 .table .nowrap { white-space: nowrap; }
 .table .break { word-break: break-word; min-width: 200px; }
@@ -70,3 +70,4 @@
 .dept-row .title { font-weight: 700; font-size: 16px; }
 .dept-form { padding: 2px 0; }
 .card > .dept-form { padding: 0; }
+@media (max-width: 480px) { .admin-tabs a { padding: 0 10px; font-size: 14px; } }

@@ -106,6 +106,23 @@ Each shift at each station has its own kitty and one treasurer.
   bar fills along the button); a quick tap just says to keep holding (James: "the second you press
   it the login appears"). Invite links, sign-in returns and the installed Home Screen app skip it. No
   contact section until James has an address (he chose "No contact for now").
+- **Admin dashboard** (2026-12-14, James: "an admin dashboard for Gary and I. With separate logins
+  from our normal ones ... track usage data ... create new departments and other stations and shifts
+  ... manually reset people's passwords"). www.chowkitty.com/admin is its own page (`admin.html`,
+  `src/admin/`), its own sign-in session (`chowkitty:admin-auth`), email and password only, and a
+  code from an authenticator app every time (Supabase TOTP; set up on first sign-in). Every request
+  goes through `api/admin.ts`, which checks on the server: the token is real (getUser), the session
+  is aal2, and the account is in `public.admin_users`. Nobody becomes an admin from the app or the
+  dashboard: only an insert in the SQL editor (0006). The Supabase secret key is `SUPABASE_SECRET_KEY`,
+  Vercel only, Sensitive. Admins see counts, people (name, email, shifts, sign-in method) and
+  departments, never a shift's books. Usage comes from `api/event.ts`: the app reports sign-in,
+  failed sign-in (with the email typed), sign-up, reset asked, sign-out, errors, and a heartbeat
+  every 5 minutes while open (`src/lib/usage.ts`, per-browser random device id); 30 reports a minute
+  per address; kept 180 days. Password help: email a reset link, or set a temporary password shown
+  once (three words and four digits). Admin accounts can't be reset from the dashboard. Every admin
+  change is in Activity with its Ref. Departments: add one, change its name, station count and shift
+  letters; a station or shift with a kitty can't be removed. Lost authenticator: delete the admin's
+  factor in Supabase (Authentication > Users > the admin > MFA factors) and they set it up again.
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
 - **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger

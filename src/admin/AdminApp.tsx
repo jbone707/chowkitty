@@ -217,7 +217,7 @@ function Enroll({ onDone, onCancel }: { onDone: () => Promise<void>; onCancel: (
       for (const old of f?.all ?? []) if (old.status === "unverified") await sb.auth.mfa.unenroll({ factorId: old.id });
       const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Chowkitty admin" });
       if (error || !data) return setErr(say(error));
-      setFactor({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+      setFactor({ id: data.id, qr: qrSrc(data.totp.qr_code), secret: data.totp.secret });
     })();
   }, []);
   const submit = async (e: FormEvent) => {
@@ -261,6 +261,12 @@ function Enroll({ onDone, onCancel }: { onDone: () => Promise<void>; onCancel: (
       <button type="button" className="link-btn muted" style={{ alignSelf: "flex-start" }} onClick={onCancel}>Sign out</button>
     </Frame>
   );
+}
+
+/** Supabase sends the QR code as raw SVG after "data:image/svg+xml;utf-8,"; make it a URL every browser reads. */
+function qrSrc(qr: string): string {
+  const m = /^data:image\/svg\+xml;utf-8,(<[\s\S]*)$/.exec(qr);
+  return m ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(m[1]) : qr;
 }
 
 function Verify({ onDone, onCancel }: { onDone: () => Promise<void>; onCancel: () => void }) {
