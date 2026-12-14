@@ -157,5 +157,10 @@ h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 800; 
 @media (prefers-reduced-motion: reduce) {
   .purr-btn.is-purring, .purring .landing-cat { animation: none; }
 }
+.purr-btn { position: relative; overflow: hidden; }
+.purr-btn > :not(.purr-fill) { position: relative; }
+.purr-fill { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: #F2B630; pointer-events: none; }
+.purr-btn.is-purring .purr-fill { animation: purr-fill var(--hold, 900ms) linear forwards; }
+@keyframes purr-fill { to { width: 100%; } }
 .purr-wrap { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .purr-hint { margin: 0; min-height: 18px; font-size: 13px; font-weight: 600; color: var(--red); }
