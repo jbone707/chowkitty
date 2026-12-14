@@ -3,7 +3,7 @@
 .admin.wide { max-width: 1100px; }
 .admin-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 20px 10px; border-bottom: 1px solid var(--line); }
 .admin-badge { font-family: Inter, system-ui, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; background: var(--ink); color: #fff; border-radius: 6px; padding: 3px 7px; }
-.admin-me { display: flex; align-items: center; gap: 10px; }
+.admin-me { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .admin-tabs { display: flex; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); margin: -4px 0 0; }
 .admin-tabs a { min-height: 44px; display: flex; align-items: center; padding: 0 14px; font-weight: 600; font-size: 15px; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; white-space: nowrap; }
 .admin-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--red); }

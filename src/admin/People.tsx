@@ -63,7 +63,7 @@ export function People({ initialSearch }: { initialSearch: string }) {
               <li key={p.id}>
                 <button type="button" className="person-row" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
                   <span className="who">
-                    <span className="title">{p.name ?? "No name yet"}{p.isAdmin && <span className="tag">Admin</span>}</span>
+                    <span className="title">{p.name ?? (p.isAdmin ? "Admin account" : "No name yet")}{p.isAdmin && <span className="tag">Admin</span>}</span>
                     <span className="small">{p.email}</span>
                   </span>
                   <span className="meta small">

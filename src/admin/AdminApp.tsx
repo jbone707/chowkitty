@@ -15,8 +15,8 @@ type Stage =
   | { at: "forgot" }
   | { at: "enroll" }
   | { at: "verify" }
-  | { at: "newPassword" }
-  | { at: "ready"; name: string };
+  | { at: "newPassword"; name?: string }
+  | { at: "ready"; name: string; note?: string };
 
 type Tab = "usage" | "people" | "departments" | "activity";
 const TABS: { id: Tab; label: string }[] = [
@@ -84,9 +84,13 @@ export function AdminApp() {
     case "verify":
       return <Verify onDone={decide} onCancel={signOut} />;
     case "newPassword":
-      return <NewPassword onDone={() => { recovering.current = false; void decide(); }} />;
+      return stage.name ? (
+        <NewPassword onDone={() => setStage({ at: "ready", name: stage.name!, note: "Password changed." })} onCancel={() => setStage({ at: "ready", name: stage.name! })} />
+      ) : (
+        <NewPassword onDone={() => { recovering.current = false; void decide(); }} />
+      );
     case "ready":
-      return <Dashboard name={stage.name} onSignOut={signOut} />;
+      return <Dashboard name={stage.name} note={stage.note} onSignOut={signOut} onChangePassword={() => setStage({ at: "newPassword", name: stage.name })} />;
   }
 }
 
@@ -311,8 +315,8 @@ function Verify({ onDone, onCancel }: { onDone: () => Promise<void>; onCancel: (
   );
 }
 
-function NewPassword({ onDone }: { onDone: () => void }) {
-  useTitle("Set a New Password");
+function NewPassword({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
+  useTitle(onCancel ? "Change Your Password" : "Set a New Password");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -330,7 +334,7 @@ function NewPassword({ onDone }: { onDone: () => void }) {
   };
   return (
     <Frame>
-      <h1>Set a New Password</h1>
+      <h1>{onCancel ? "Change Your Password" : "Set a New Password"}</h1>
       <form className="stack" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="n-password">New password <span className="hint">at least 12 characters</span></label>
@@ -342,11 +346,12 @@ function NewPassword({ onDone }: { onDone: () => void }) {
         {err && <div className="error" role="alert">{err}</div>}
         <button type="submit" className="btn primary" disabled={busy}>{busy ? "Saving..." : "Save password"}</button>
       </form>
+      {onCancel && <button type="button" className="link-btn muted" style={{ alignSelf: "flex-start" }} onClick={onCancel}>Cancel</button>}
     </Frame>
   );
 }
 
-function Dashboard({ name, onSignOut }: { name: string; onSignOut: () => void }) {
+function Dashboard({ name, note, onSignOut, onChangePassword }: { name: string; note?: string; onSignOut: () => void; onChangePassword: () => void }) {
   const [tab, setTab] = useState<Tab>(() => (TABS.find((t) => "#" + t.id === location.hash)?.id ?? "usage"));
   const [peopleSearch, setPeopleSearch] = useState("");
   useTitle(TABS.find((t) => t.id === tab)!.label);
@@ -363,9 +368,11 @@ function Dashboard({ name, onSignOut }: { name: string; onSignOut: () => void })
     <Frame wide right={
       <div className="admin-me">
         <span className="small">Signed in as {name}</span>
+        <button type="button" className="btn ghost" onClick={onChangePassword}>Change password</button>
         <button type="button" className="btn ghost" onClick={onSignOut}>Sign out</button>
       </div>
     }>
+      {note && <div className="card done-card" role="status">{note}</div>}
       <nav className="admin-tabs" aria-label="Admin">
         {TABS.map((t) => (
           <a key={t.id} href={"#" + t.id} aria-current={tab === t.id ? "page" : undefined}>{t.label}</a>
