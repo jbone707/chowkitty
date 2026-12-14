@@ -25,7 +25,7 @@ const files = [];
     else if (/\.(tsx?|html)$/.test(e.name) && !/\.test\.ts$/.test(e.name)) files.push(p);
   }
 })(path.join(root, "src"));
-files.push(path.join(root, "index.html"));
+files.push(path.join(root, "index.html"), path.join(root, "admin.html"));
 
 const SMALL = new Set(["with", "from", "into", "onto", "over", "than", "that", "this", "your"]);
 const problems = [];

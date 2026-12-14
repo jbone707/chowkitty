@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { clearSaved } from "../lib/store";
+import { reportError } from "../lib/usage";
 
 /**
  * If anything throws while drawing the app, show a way out instead of a white
@@ -9,6 +10,9 @@ export class CrashScreen extends Component<{ children: ReactNode }, { failed: bo
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    reportError("Crash screen: " + ((error as { message?: string } | null)?.message ?? String(error)));
   }
   render() {
     if (!this.state.failed) return this.props.children;

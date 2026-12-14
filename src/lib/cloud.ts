@@ -1,6 +1,7 @@
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import type { SaveProblem, Saved } from "./sync";
 import type { MemberId, Shift } from "./types";
+import { markGoogleStart, report, reportError } from "./usage";
 
 // Shared crew accounts (2026-12-13). Everything the app asks the server goes through here.
 // The server decides who can do what (supabase/migrations/0001_shared_crews.sql); this file
@@ -58,6 +59,8 @@ export function friendly(e: unknown): string {
   if (/same.*password|different from the old/i.test(m)) return "That's already your password.";
   if (/rate limit|too many/i.test(m)) return "Too many tries. Wait a minute, then try again.";
   if (/expired|invalid/i.test(err?.message ?? "")) return "That code didn't work. Check it, or ask for a new email.";
+  // Nothing above knew this one: worth an admin's look (admin dashboard, Recent errors).
+  reportError(`${err?.code ? err.code + ": " : ""}${m || "unknown error"}`);
   return "Something went wrong. Try again.";
 }
 
@@ -104,18 +107,24 @@ export async function signUpWithPassword(email: string, password: string): Promi
   if (data.user && !data.session && (data.user.identities?.length ?? 0) === 0) {
     throw { code: "user_already_exists", message: "That email already has an account. Sign in instead." };
   }
+  if (data.session) void report("sign_up", { detail: "password", token: data.session.access_token });
   return { signedIn: !!data.session };
 }
 
 export async function signInWithPassword(email: string, password: string): Promise<void> {
-  const { error } = await need().auth.signInWithPassword({ email, password });
-  if (error) throw error;
+  const { data, error } = await need().auth.signInWithPassword({ email, password });
+  if (error) {
+    void report("sign_in_failed", { email, detail: error.code ?? error.message, token: null });
+    throw error;
+  }
+  void report("sign_in", { detail: "password", token: data.session?.access_token ?? null });
 }
 
 /** Email a link that opens the app ready to set a new password. */
 export async function sendPasswordReset(email: string): Promise<void> {
   const { error } = await need().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
   if (error) throw error;
+  void report("reset_asked", { email, token: null });
 }
 
 /** Set or change the signed-in person's password. */
@@ -136,12 +145,15 @@ export const MIN_PASSWORD = 8;
 
 /** Off to Google and back. Any invite link waiting on this phone is kept and used on return. */
 export async function signInWithGoogle(): Promise<void> {
+  markGoogleStart();
   const { error } = await need().auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
   if (error) throw error;
 }
 
 /** Sign out on this phone only, never every phone on the account. */
 export async function signOut(): Promise<void> {
+  // Counted while the session is still good, but never held up more than a moment.
+  await Promise.race([report("sign_out"), new Promise((r) => setTimeout(r, 1500))]);
   await need().auth.signOut({ scope: "local" });
 }
 

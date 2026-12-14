@@ -4,7 +4,7 @@
 \set QUIET on
 
 create schema t;
-grant usage on schema t to anon, authenticated;
+grant usage on schema t to anon, authenticated, service_role;
 -- Act as someone: set the role and the signed-in user id.
 create function t.as_user(u text) returns void language sql as $$
   select set_config('request.jwt.claim.sub', case u
@@ -13,6 +13,7 @@ create function t.as_user(u text) returns void language sql as $$
     when 'coA' then '00000000-0000-0000-0000-0000000000c0'
     when 'tB' then '00000000-0000-0000-0000-00000000000b'
     when 'x' then '00000000-0000-0000-0000-0000000000ff'
+    when 'ad' then '00000000-0000-0000-0000-0000000000ad'
     else '' end, false)
 $$;
 -- Expect a statement to be refused with a given error code.
@@ -38,7 +39,7 @@ begin
   if not coalesce(cond, false) then raise exception 'FAIL %', label; end if;
   raise notice 'ok   %', label;
 end $$;
-grant execute on all functions in schema t to anon, authenticated;
+grant execute on all functions in schema t to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------- set up two shifts
 set role authenticated;
@@ -277,5 +278,69 @@ select t.as_user('');
 select t.refused($$select public.join_shift('main', 'Station 2', 'A Shift', 'Zed')$$, '42501', 'signed-out phones cannot join');
 reset role;
 select t.refused($$update public.shifts set station = 'Stn 7' where station = 'Station 7'$$, '23514', 'the table itself refuses a station not named Station N');
-select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 5, 'all five ledger rows recorded with a hash');
+
+-- ---------------------------------------------------------- admin dashboard (0006)
+insert into public.admin_users (user_id, name) values ('00000000-0000-0000-0000-0000000000ad', 'James');
+set role authenticated;
+select t.as_user('ad');
+select t.refused($$select public.admin_usage('America/Los_Angeles')$$, '42501', 'a signed-in app user cannot read usage');
+select t.refused($$select public.admin_people('')$$, '42501', 'a signed-in app user cannot list people');
+select t.refused($$select public.admin_whoami('00000000-0000-0000-0000-0000000000ad')$$, '42501', 'the app cannot ask who is an admin');
+select t.refused($$select public.admin_save_department('00000000-0000-0000-0000-0000000000ad', null, 'Sneaky Fire', 3, '{A}', 'x')$$, '42501', 'even an admin account cannot add a department from the app');
+select t.refused($$insert into public.admin_users (user_id, name) values ('00000000-0000-0000-0000-0000000000ff', 'Me')$$, '42501', 'nobody makes themselves an admin from the app');
+select t.refused($$select * from public.app_events$$, '42501', 'the app cannot read the usage log');
+select t.refused($$select public.log_app_event('sign_in', null, null, 'device-12345', null, null, null, null)$$, '42501', 'the app cannot write the usage log directly');
+set role anon;
+select t.as_user('');
+select t.refused($$select public.admin_departments()$$, '42501', 'signed-out phones cannot list departments for admins');
+select t.refused($$select * from public.admin_users$$, '42501', 'signed-out phones cannot read the admin list');
+
+set role service_role;
+select t.ok(public.admin_whoami('00000000-0000-0000-0000-0000000000ad') = 'James', 'the server sees James is an admin');
+select t.ok(public.admin_whoami('00000000-0000-0000-0000-0000000000ff') is null, 'the server sees x is not an admin');
+select t.refused($$select * from public.admin_users$$, '42501', 'even the server reads admins only through functions');
+select t.ok(public.log_app_event('heartbeat', '00000000-0000-0000-0000-00000000000a', null, 'device-aaaaaaaa', null, '#', 'dev', 'ip1'), 'a heartbeat is recorded');
+select t.ok(public.log_app_event('heartbeat', '00000000-0000-0000-0000-00000000000a', null, 'device-aaaaaaaa', null, '#', 'dev', 'ip1'), 'a second heartbeat in the same five minutes is fine');
+select t.ok(public.log_app_event('heartbeat', null, null, 'device-bbbbbbbb', null, '#', 'dev', 'ip2'), 'a visitor heartbeat is recorded');
+select t.ok(public.log_app_event('heartbeat', '00000000-0000-0000-0000-0000000000ad', null, 'device-adadadad', null, '#', 'dev', 'ip9'), 'an admin heartbeat is recorded');
+select t.ok(not public.log_app_event('heartbeat', null, null, 'short', null, '#', 'dev', 'ip2'), 'a heartbeat without a real device id is dropped');
+select t.ok(public.log_app_event('sign_in_failed', null, '  Cal@Example.com ', 'device-cccccccc', 'wrong password', '#signin', 'dev', 'ip3'), 'a failed sign-in is recorded');
+select t.ok(public.log_app_event('sign_in', '00000000-0000-0000-0000-00000000000a', 'tess@example.com', 'device-aaaaaaaa', 'password', '#signin', 'dev', 'ip1'), 'a sign-in is recorded');
+select t.ok(public.log_app_event('error', '00000000-0000-0000-0000-00000000000c', null, 'device-cccccccc', 'TypeError: x is undefined', '#balance', 'dev', 'ip3'), 'an error is recorded');
+select t.refused($$select public.log_app_event('made_up', null, null, 'device-cccccccc', null, null, null, 'ip3')$$, '23514', 'an unknown kind is refused');
+do $$ begin for i in 1..40 loop perform public.log_app_event('error', null, null, 'device-dddddddd', 'flood', null, null, 'flood-ip'); end loop; end $$;
+reset role;
+select t.ok((select count(*) from public.app_events where ip_hash = 'flood-ip') = 30, 'one address is held to 30 reports a minute');
+select t.ok((select email from public.app_events where kind = 'sign_in_failed') = 'cal@example.com', 'failed sign-in email is kept, lowercased');
+select t.ok((select email from public.app_events where kind = 'sign_in') is null, 'a good sign-in does not keep the email');
+set role service_role;
+select t.ok((select (u -> 'online' ->> 'now')::int = 2 from public.admin_usage('America/Los_Angeles') u), 'online now counts the member and the visitor, not the admin');
+select t.ok((select (u -> 'online' ->> 'peakToday')::int = 2 from public.admin_usage('America/Los_Angeles') u), 'peak online today is 2');
+select t.ok((select (u -> 'active' ->> 'day')::int = 1 from public.admin_usage('America/Los_Angeles') u), 'one signed-in person active today');
+select t.ok((select (u -> 'events' ->> 'failed1')::int = 1 and (u -> 'events' ->> 'signIns1')::int = 1 from public.admin_usage('America/Los_Angeles') u), 'sign-ins and failures counted');
+select t.ok((select (u -> 'accounts' ->> 'total')::int = 5 from public.admin_usage('America/Los_Angeles') u), 'admin accounts are left out of the account count');
+select t.ok((select jsonb_array_length(u -> 'days') = 30 from public.admin_usage('Not/AZone') u), 'thirty days, even with a bad time zone');
+select t.ok((select u -> 'failedByEmail' -> 0 ->> 'email' = 'cal@example.com' from public.admin_usage() u), 'failed sign-ins grouped by email');
+select t.ok((select position('"total"' in u::text) > 0 and position('settlements' in u::text) = 0 and position('receipts' in u::text) = 0 from public.admin_usage() u), 'usage carries no books');
+select t.ok((select jsonb_array_length(public.admin_people('')) = 6), 'people lists every sign-in');
+select t.ok((select x ->> 'isAdmin' = 'true' from jsonb_array_elements(public.admin_people('')) x where x ->> 'id' = '00000000-0000-0000-0000-0000000000ad'), 'people marks the admin account');
+select t.ok((select jsonb_array_length(x -> 'shifts') = 1 and x -> 'shifts' ->> 0 = 'Santa Rosa Fire, Station 7 C Shift' from jsonb_array_elements(public.admin_people('Tess')) x), 'people shows which shifts someone is on');
+select t.ok((select jsonb_array_length(public.admin_people('nobody-like-this')) = 0), 'people search narrows the list');
+select t.refused($$select public.admin_save_department('00000000-0000-0000-0000-0000000000ff', null, 'Napa Fire', 5, '{A,B}', 'r1')$$, '42501', 'a non-admin id cannot add a department even through the server');
+select t.ok(public.admin_save_department('00000000-0000-0000-0000-0000000000ad', null, 'Napa Fire', 5, '{b, A, a}', 'r1') = 'napa-fire', 'James adds Napa Fire');
+select t.ok((select shift_letters = '{A,B}' and station_count = 5 from public.departments where id = 'napa-fire'), 'shift letters are cleaned up and sorted');
+select t.refused($$select public.admin_save_department('00000000-0000-0000-0000-0000000000ad', null, 'napa fire', 5, '{A}', 'r2')$$, '23505', 'two departments cannot share a name');
+select t.refused($$select public.admin_save_department('00000000-0000-0000-0000-0000000000ad', null, 'Cal Fire', 5, '{AB}', 'r2')$$, '22023', 'a shift must be one letter');
+select t.refused($$select public.admin_save_department('00000000-0000-0000-0000-0000000000ad', 'main', 'Santa Rosa Fire', 10, '{A,B,C}', 'r3')$$, '22023', 'cannot drop below a station that has a kitty');
+select t.refused($$select public.admin_save_department('00000000-0000-0000-0000-0000000000ad', 'main', 'Santa Rosa Fire', 11, '{A,C}', 'r3')$$, '22023', 'cannot remove a shift that has a kitty');
+select t.ok(public.admin_save_department('00000000-0000-0000-0000-0000000000ad', 'main', 'Santa Rosa Fire', 12, '{A,B,C,D}', 'r4') = 'main', 'James adds Station 12 and D Shift');
+select t.ok((select (x ->> 'stationCount')::int = 12 and x -> 'shiftLetters' ? 'D' from jsonb_array_elements(public.admin_departments()) x where x ->> 'id' = 'main'), 'departments list shows the change');
+reset role;
+select t.ok((select cardinality(stations) = 12 and shifts[4] = 'D Shift' from public.start_options('main')), 'the app picker now offers Station 12 and D Shift');
+set role service_role;
+select public.admin_log('00000000-0000-0000-0000-0000000000ad', 'Emailed a reset link', 'cal@example.com', 'r5');
+select t.refused($$select public.admin_log('00000000-0000-0000-0000-0000000000ff', 'x', 'y', 'z')$$, '42501', 'only an admin id is logged as an admin action');
+select t.ok((select jsonb_array_length(public.admin_activity()) = 3 and public.admin_activity() -> 0 ->> 'ref' = 'r5' and public.admin_activity() -> 0 ->> 'admin' = 'James'), 'activity lists each admin change, newest first');
+reset role;
+select t.ok((select count(*) from public.migration_ledger where sha256 ~ '^[0-9a-f]{64}$') = 6, 'all six ledger rows recorded with a hash');
 \echo 'all database checks passed'
