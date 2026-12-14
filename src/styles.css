@@ -173,3 +173,8 @@ h1 { margin: 0; font-family: var(--display); font-size: 26px; font-weight: 800; 
 .faq summary svg { flex: none; color: var(--muted); transition: transform 0.15s; }
 .faq details[open] summary svg { transform: rotate(180deg); }
 .faq details p { margin: 0 4px 14px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+
+/* Privacy, Terms, Security, Contact: footer links to the public trust pages. */
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; font-size: 14px; }
+.legal-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.legal-foot { padding: 8px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }

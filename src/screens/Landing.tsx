@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { usePageTitle } from "../lib/route";
 import { FaqList } from "../components/FaqList";
 import { LANDING_FAQ, SUPPORT_EMAIL } from "../lib/faq";
+import { LegalLinks } from "../components/LegalLinks";
 import { WAKE_PATTERN, canVibrate, needsWake, startPurr, type Purr } from "../lib/purr";
 
 // The chowkitty.com front page (James, 2026-12-13): what Chowkitty does, then one big
@@ -100,7 +101,10 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           <PurrButton onEnter={onEnter} hint={hint} onHint={setHint} />
         </section>
       </main>
-      <footer className="landing-foot small">© {new Date().getFullYear()} Chowkitty</footer>
+      <footer className="landing-foot small">
+        <LegalLinks />
+        <div>© {new Date().getFullYear()} Chowkitty</div>
+      </footer>
     </div>
   );
 }

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F6F4EF" />
+    <title>Contact Us · Chowkitty</title>
+    <meta name="description" content="Contact Chowkitty for help, privacy requests or security reports." />
+    <link rel="canonical" href="https://www.chowkitty.com/contact" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;600;700&display=swap" />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"><img src="/logo.svg" alt="" />Chowkitty</a>
+      <nav><a href="/">Open Chowkitty</a></nav>
+    </header>
+    <main>
+      <h1>Contact Us</h1>
+      <p class="updated">We aim to answer within 3 business days.</p>
+
+      <form id="contact" action="/api/contact" method="post" novalidate>
+        <label for="c-name">Your name</label>
+        <input id="c-name" name="name" type="text" autocomplete="name" maxlength="100" required />
+
+        <label for="c-email">Your email</label>
+        <input id="c-email" name="email" type="email" autocomplete="email" maxlength="200" required />
+
+        <label for="c-topic">What's it about?</label>
+        <select id="c-topic" name="topic">
+          <option value="help">Help with the app</option>
+          <option value="privacy">Privacy or my data</option>
+          <option value="security">Security report</option>
+          <option value="other">Something else</option>
+        </select>
+
+        <label for="c-message">Message</label>
+        <textarea id="c-message" name="message" maxlength="5000" required></textarea>
+
+        <div class="hp" aria-hidden="true">
+          <label for="c-website">Leave this empty</label>
+          <input id="c-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+        <input type="hidden" name="started" id="c-started" value="" />
+
+        <button type="submit" id="c-send">Send message</button>
+        <p class="note bad" id="c-error" role="alert" hidden></p>
+      </form>
+
+      <div class="note ok" id="c-done" role="status" tabindex="-1" hidden>
+        <strong>Thanks, we got your message.</strong> We'll reply to the email you gave within 3 business days.
+      </div>
+
+      <h2>Email</h2>
+      <ul>
+        <li>Help with the app: <a href="mailto:support@chowkitty.com">support@chowkitty.com</a></li>
+        <li>Privacy and data requests: <a href="mailto:privacy@chowkitty.com">privacy@chowkitty.com</a></li>
+        <li>Security reports: <a href="mailto:security@chowkitty.com">security@chowkitty.com</a></li>
+      </ul>
+    </main>
+    <footer class="foot">
+      <nav aria-label="Site">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/security">Security</a>
+        <a href="/contact">Contact</a>
+      </nav>
+      <div>© 2026 Chowkitty · Run by James and Gary in Santa Rosa, California</div>
+    </footer>
+    <script src="/contact.js" defer></script>
+  </body>
+</html>

@@ -4,6 +4,7 @@ import { blankShift } from "../lib/blank";
 import { useAccount } from "../lib/account";
 import { usePageTitle } from "../lib/route";
 import { HungryCat } from "../components/HungryCat";
+import { LegalLinks } from "../components/LegalLinks";
 
 // Signing in with no password (shared crew accounts, 2026-12-13): type your email, tap the
 // link in the email. Signed-out people never see the app's header or tabs.
@@ -18,6 +19,9 @@ function Frame({ children }: { children: ReactNode }) {
         </span>
       </header>
       <main className="stack-lg">{children}</main>
+      <footer className="legal-foot">
+        <LegalLinks />
+      </footer>
     </div>
   );
 }
@@ -159,6 +163,11 @@ export function SignIn({ join }: { join: string | null }) {
         <button type="submit" className="btn primary" disabled={busy}>
           {busy ? "One moment..." : mode === "create" ? "Create account" : mode === "forgot" ? "Email me a reset link" : "Sign in"}
         </button>
+        {mode === "create" && (
+          <div className="small">
+            By creating an account you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
+          </div>
+        )}
       </form>
       <div className="stack" style={{ gap: 6 }}>
         {mode === "signin" && (

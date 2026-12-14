@@ -4,6 +4,7 @@ import { yearOf } from "../lib/format";
 import { href, usePageTitle, type Route } from "../lib/route";
 import { useStore } from "../lib/store";
 import { useAccount } from "../lib/account";
+import { LegalLinks } from "../components/LegalLinks";
 
 // Everything that isn't the shift itself lives here, one tap away.
 export function MoreMenu() {
@@ -50,6 +51,9 @@ export function MoreMenu() {
           )}
         </div>
       )}
+      <footer style={{ marginTop: 24 }}>
+        <LegalLinks />
+      </footer>
     </div>
   );
 }
