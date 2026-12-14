@@ -123,6 +123,9 @@ Each shift at each station has its own kitty and one treasurer.
   change is in Activity with its Ref. Departments: add one, change its name, station count and shift
   letters; a station or shift with a kitty can't be removed. Lost authenticator: delete the admin's
   factor in Supabase (Authentication > Users > the admin > MFA factors) and they set it up again.
+  0006 ran 2026-12-14 at James's go-ahead, loaded from GitHub at 8e790c1 with a sha256 check, and was
+  checked read-only (ledger hash c65a5613d5e6, six ledger rows, row security on, no table grants, anon and
+  the app can't call admin functions, the server can).
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
 - **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger
