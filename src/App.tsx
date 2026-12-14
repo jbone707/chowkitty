@@ -24,6 +24,7 @@ import { useCloud } from "./lib/cloudStore";
 import { Pay } from "./screens/Pay";
 import { PayApps } from "./screens/PayApps";
 import { PaymentCheck } from "./screens/PaymentCheck";
+import { Help } from "./screens/Help";
 
 const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Route[] }[] = [
   // Me is first and the same for everyone. Run Shift is the treasurer's control panel.
@@ -32,7 +33,7 @@ const TABS: { route: Route; label: string; icon: () => ReactElement; also?: Rout
   // The treasurer's Balance replaces Settle Up in their tabs; Settle Up is a link from it.
   { route: "balance", label: "Balance", icon: KittyIcon, also: ["settle", "check"] },
   { route: "settle", label: "Settle Up", icon: SettleIcon },
-  { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up", "account"] },
+  { route: "more", label: "More", icon: MoreIcon, also: ["kitty", "crew", "settings", "wrap-up", "account", "help"] },
 ];
 
 export function App() {
@@ -100,6 +101,7 @@ export function App() {
         {route === "crew" && <Crew part="preview" />}
         {route === "wrap-up" && <WrapUp />}
         {route === "account" && <AccountScreen />}
+        {route === "help" && <Help />}
       </main>
       <nav className="nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${isTreasurer ? 4 : 3}, minmax(0, 1fr))` }}>
         {TABS.filter((t) => (t.route === "run" || t.route === "balance" ? isTreasurer : t.route === "settle" ? false : true)).map((t) => {
