@@ -21,6 +21,7 @@ export function MoreMenu() {
     // Preview-only: view as someone else, switch sample station (James, 2026-12-13).
     // Only on the sample stations: a shared shift is the real thing.
     { route: "crew", label: "Preview tools", show: account.sample },
+    { route: "help", label: "Help and FAQ", show: true },
     { route: "account", label: account.sample ? "Sign in to your shift" : "Your account", show: account.ready },
   ];
   return (

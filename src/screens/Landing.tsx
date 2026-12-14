@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import { usePageTitle } from "../lib/route";
+import { FaqList } from "../components/FaqList";
+import { LANDING_FAQ, SUPPORT_EMAIL } from "../lib/faq";
 import { WAKE_PATTERN, canVibrate, needsWake, startPurr, type Purr } from "../lib/purr";
 
 // The chowkitty.com front page (James, 2026-12-13): what Chowkitty does, then one big
 // "Make this kitty purrrrr" button. Holding it purrs (the phone vibrates on Android; iPhone
 // Safari has no vibration, so the button and the cat shake on screen instead) and letting go
-// opens the sign-in screen. Signed-out visitors only; no contact section until James has one.
+// opens the sign-in screen. Signed-out visitors only. Basic questions and the support address sit above the last button.
 
 const STEPS: { title: string; text: string; icon: ReactElement }[] = [
   {
@@ -82,6 +84,14 @@ export function Landing({ onEnter }: { onEnter: () => void }) {
           <p>
             Built by a firefighter for the way a real shift eats: roll call in the morning, one cook, three meals, covers and
             rideouts coming and going. Starting with Santa Rosa Fire.
+          </p>
+        </section>
+
+        <section className="landing-section" aria-labelledby="faq">
+          <h2 id="faq">Questions</h2>
+          <FaqList items={LANDING_FAQ} />
+          <p className="small" style={{ marginTop: 12 }}>
+            Anything else? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
           </p>
         </section>
 
