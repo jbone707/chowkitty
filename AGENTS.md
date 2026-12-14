@@ -105,7 +105,12 @@ Each shift at each station has its own kitty and one treasurer.
   hold purrs throughout (`needsWake`). Sign-in opens only after a real hold (`HOLD_MS`, 0.9 s, a gold
   bar fills along the button); a quick tap just says to keep holding (James: "the second you press
   it the login appears"). Invite links, sign-in returns and the installed Home Screen app skip it. No
-  contact section until James has an address (he chose "No contact for now").
+  contact section; a Questions section (`LANDING_FAQ`) with support@chowkitty.com sits above the last button
+  (2026-12-14, James asked for a basic landing FAQ once the support address existed).
+- **Help and FAQ** (2026-12-14, James: "an extensive FAQ page for users and treasurers once they are
+  logged in"). More > Help and FAQ (`#help`, `src/screens/Help.tsx`), questions in `src/lib/faq.ts`
+  as tap-to-open rows (`FaqList`). Treasurers and active co-treasurers also see For Treasurers, first.
+  Answers describe what the app does today: a change in behavior updates its answer in the same commit.
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
 - **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger
