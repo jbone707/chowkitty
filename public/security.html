@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#F6F4EF" />
+    <title>Security · Chowkitty</title>
+    <meta name="description" content="How Chowkitty protects shift books and sign-ins, and how to report a security problem." />
+    <link rel="canonical" href="https://www.chowkitty.com/security" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;600;700&display=swap" />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"><img src="/logo.svg" alt="" />Chowkitty</a>
+      <nav><a href="/">Open Chowkitty</a></nav>
+    </header>
+    <main>
+      <h1>Security</h1>
+      <p class="updated">Last updated December 14, 2026</p>
+
+      <p>
+        Chowkitty keeps the meal books for fire station shifts. Here is how we protect them, in plain words, and how to tell us if you
+        find a problem.
+      </p>
+
+      <h2>No Money, No Bank Details</h2>
+      <p>
+        Chowkitty never holds or moves money and never asks for bank accounts, cards, or payment app passwords. The most a person saves is
+        a Venmo, Cash App, PayPal or Zelle username so their crew can pay them.
+      </p>
+
+      <h2>Each Shift Is Walled Off</h2>
+      <ul>
+        <li>Every shift at every station has its own books. The database itself checks, on every read, that you are on that shift. It is not just hidden on screen.</li>
+        <li>Every change goes through a server check of your role on that shift. For example, crew can add receipts but only treasurers can log or close out meals.</li>
+        <li>There are no lists that cross shifts. Admins see usage, people and departments, never a shift's books or money.</li>
+      </ul>
+
+      <h2>Signing In</h2>
+      <ul>
+        <li>You sign in with email and password or with Continue with Google. Passwords are handled by our sign-in provider, Supabase, and stored only in scrambled (hashed) form. We can't see them.</li>
+        <li>Forgot password sends a reset link to your email.</li>
+        <li>Sign out ends your session on that phone only.</li>
+        <li>The admin dashboard has its own logins, separate from the app, and asks for a code from an authenticator app every time. The server checks the code and the admin list on every request.</li>
+      </ul>
+
+      <h2>Data in Transit and at Rest</h2>
+      <ul>
+        <li>The whole site is served over HTTPS only, and browsers are told never to use plain HTTP.</li>
+        <li>Data is stored with Supabase in the United States, which encrypts it at rest. The site and server code run on Vercel.</li>
+        <li>Secret keys live only on the server, never in the app on your phone.</li>
+        <li>Receipt photos are sent to Anthropic to read and are not stored by Chowkitty.</li>
+      </ul>
+      <p>The full list of companies that help run Chowkitty is in our <a href="/privacy">Privacy Policy</a>.</p>
+
+      <h2>Backups and Records</h2>
+      <p>
+        Chowkitty does not yet keep its own restorable backups of shift books. Treasurers should keep their own record of anything
+        important. When backups are turned on, this page will say so.
+      </p>
+
+      <h2>Usage Records</h2>
+      <p>
+        The app reports sign-ins, failed sign-ins, errors and similar events so we can spot problems and abuse. Internet addresses are
+        kept only as one-way scrambled codes. These reports are deleted automatically after 180 days.
+      </p>
+
+      <h2>Report a Security Problem</h2>
+      <p>
+        If you think you've found a security problem in Chowkitty, please email
+        <a href="mailto:security@chowkitty.com">security@chowkitty.com</a> or use the <a href="/contact">contact form</a> and pick
+        "Security report". Tell us what you found and how to see it. We'll reply within 3 business days and keep you posted while we fix it.
+      </p>
+      <p>When you look into a problem, please:</p>
+      <ul>
+        <li>Use only your own account, or a sample station.</li>
+        <li>Don't view, change or delete other people's data, and stop as soon as you see any.</li>
+        <li>Don't overload the service, send spam, or try to trick people.</li>
+        <li>Give us a fair chance to fix the problem before telling anyone else.</li>
+      </ul>
+      <p>
+        If you follow these rules in good faith, we won't pursue legal action against you for your research. Chowkitty is a small free app,
+        so we can't offer paid rewards, but we will thank you.
+      </p>
+      <p>Our security contact is also published at <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+
+      <h2>Support</h2>
+      <p>
+        For help with the app, email <a href="mailto:support@chowkitty.com">support@chowkitty.com</a> or use the
+        <a href="/contact">contact form</a>. We aim to answer within 3 business days.
+      </p>
+    </main>
+    <footer class="foot">
+      <nav aria-label="Site">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/security">Security</a>
+        <a href="/contact">Contact</a>
+      </nav>
+      <div>© 2026 Chowkitty · Run by James and Gary in Santa Rosa, California</div>
+    </footer>
+
+  </body>
+</html>

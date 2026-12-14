@@ -131,6 +131,23 @@ Each shift at each station has its own kitty and one treasurer.
   0006 ran 2026-12-14 at James's go-ahead, loaded from GitHub at 8e790c1 with a sha256 check, and was
   checked read-only (ledger hash c65a5613d5e6, six ledger rows, row security on, no table grants, anon and
   the app can't call admin functions, the server can).
+- **Trust pages** (2026-12-14, James: "privacy, terms security pages links etc ... so we can submit to the
+  different security sites"). Plain HTML in `public/` (privacy, terms, security, contact .html, shared
+  `legal.css`), served at /privacy, /terms, /security, /contact by `vercel.json` rewrites, so scanners read
+  them without running the app. Operator: "James and Gary in Santa Rosa, California"; California law,
+  Sonoma County courts (James OK'd 2026-12-14). Legal text still needs a lawyer's review. Links: landing
+  footer, every sign-in screen (`Frame`), bottom of More (`LegalLinks`); Create Account says signing up
+  agrees to the Terms and Privacy Policy. `/.well-known/security.txt` (Expires 2027-12-14: renew before
+  then), `robots.txt`, `sitemap.xml`. Site-wide security headers in `vercel.json`. The contact form posts
+  to `api/contact.ts`, which emails through Resend (`RESEND_API_KEY`, Vercel, server only; without it the
+  form says to email support@). A change in behavior that a page describes updates that page in the same
+  commit. Claims and their evidence:
+  - Shift books isolated in the database, every write role-checked: row security and functions, 0001+.
+  - Receipt photos not stored: `src/lib/receipt.ts` sends, `api/scan-receipt.ts` keeps nothing.
+  - Usage reports deleted after 180 days: purge in 0006. Addresses hashed: `api/event.ts`.
+  - Sign out removes this phone's reminders: `turnOff` in `src/lib/push.ts`.
+  - Admin needs an authenticator code every request: `api/_lib/admin-gate.ts` (aal2).
+  - No restorable backups yet (Supabase free plan): the Security page says so. Change it when backups are on.
 - **Sample stations stay** (2026-12-13). "Try the sample station" on Sign In (or More > Your
   account) runs the v1 sample data on the phone with no account; Preview tools exist only there.
 - **Migrations** (2026-12-13). Numbered files in `supabase/migrations/`, each ending in a ledger

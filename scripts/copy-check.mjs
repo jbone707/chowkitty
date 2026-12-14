@@ -1,6 +1,6 @@
 // Copy check: fails the build on on-screen text that breaks the house copy rules.
 //
-// Checks, in src/**/*.ts(x) and index.html:
+// Checks, in src/**/*.ts(x), index.html, admin.html and public/*.html:
 //  1. No em dash (U+2014) anywhere in source. Model text is cleaned at runtime by
 //     receiptNormalize.ts, which names the character only as an escape.
 //  2. Headings (<h1>, <h2>) with literal text are Title Case: every word of four
@@ -26,6 +26,8 @@ const files = [];
   }
 })(path.join(root, "src"));
 files.push(path.join(root, "index.html"), path.join(root, "admin.html"));
+// The public trust pages (privacy, terms, security, contact) are plain HTML in public/.
+for (const e of fs.readdirSync(path.join(root, "public"))) if (e.endsWith(".html")) files.push(path.join(root, "public", e));
 
 const SMALL = new Set(["with", "from", "into", "onto", "over", "than", "that", "this", "your"]);
 const problems = [];
